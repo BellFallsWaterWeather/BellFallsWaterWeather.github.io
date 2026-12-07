@@ -99,7 +99,7 @@ main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(520px,42%);ga
 .grp>h2{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .grp>h2 small{font:600 13px "Source Sans 3";color:var(--mute)}
 .slot{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:6px 8px;border-radius:8px;border:1px dashed var(--line);min-height:52px;background:#16120d;transition:border-color .15s,background .15s}
-.slot.f{border-style:solid;border-left:4px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 18%,#16120d),#16120d 70%)}
+.slot.f{border-style:solid;border-left:4px solid var(--c);background:linear-gradient(90deg,var(--cb),#16120d 70%)}
 .slot.over{border-color:var(--gold);background:#2d2416}
 .slot.armed:not(.f){border-color:var(--gold)}
 .slot .who{flex:1;display:grid}
@@ -259,7 +259,7 @@ function renderGroups(){
    const i=g*5+k;
    if(!s)return `<div class="slot${brush!==null?' armed':''}" data-i="${i}"><span class="ico" style="background:#2a2219;border-color:#3a2f20"></span><span class="empty">${brush!==null?'Click to place':'Empty slot'}</span></div>`;
    const x=S[s.s],c=CL[x.cls].c;
-   return `<div class="slot f" draggable="true" data-i="${i}" style="--c:${c}">${icon(x.icon,c,x.spec[0])}<div class="who"><span class="sn">${x.cls} · ${x.spec}</span><input data-n="${i}" placeholder="Player name" maxlength="24" aria-label="Player name"></div><span class="role">${x.role}</span><button class="x" data-x="${i}" aria-label="Remove">×</button></div>`}).join('')}
+   return `<div class="slot f" draggable="true" data-i="${i}" style="--c:${c};--cb:${c}2e">${icon(x.icon,c,x.spec[0])}<div class="who"><span class="sn">${x.cls} · ${x.spec}</span><input data-n="${i}" placeholder="Player name" maxlength="24" aria-label="Player name"></div><span class="role">${x.role}</span><button class="x" data-x="${i}" aria-label="Remove">×</button></div>`}).join('')}
    <div class="chips">${PARTY.map(([n,f])=>`<span class="chip${has(gs,f)?' on':''}">${n}</span>`).join('')}</div></div>`}).join('');
  document.querySelectorAll('[data-n]').forEach(inp=>{inp.value=slots[+inp.dataset.n].n||''});
 }
@@ -328,9 +328,10 @@ $('dlgGo').onclick=()=>{const lines=$('roster').value.split(/\n/).map(l=>l.trim(
  for(const l of lines){const p=parseLine(l);if(!p){bad.push(l);continue}const i=slots.findIndex((s,k)=>k<size&&!s);if(i<0){bad.push(l);continue}slots[i]=p;added++}
  dlg.close();render();toast(`Added ${added}`+(bad.length?` · skipped ${bad.length}: ${bad.slice(0,2).join(', ')}`:''))};
 $('shot').onclick=async()=>{if(!window.html2canvas)return toast('Image tool still loading, try again');toast('Making image…');
- try{const c=await html2canvas(document.querySelector('main'),{backgroundColor:'#14110d',useCORS:true,scale:2});
-  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='raid-comp.png';document.body.appendChild(a);a.click();a.remove();toast('Image saved')})}
- catch(e){toast('Could not make the image here')}};
+ const opts=extra=>Object.assign({backgroundColor:'#14110d',useCORS:true,scale:2,logging:false,onclone:d=>{const p=d.getElementById('palette');if(p)p.style.display='none';const m=d.querySelector('main');if(m)m.style.gridTemplateColumns='minmax(0,1fr) minmax(520px,42%)'}},extra);
+ let c;try{c=await html2canvas(document.querySelector('main'),opts({}))}catch(e){console.warn(e);
+  try{c=await html2canvas(document.querySelector('main'),opts({ignoreElements:el=>el.tagName==='IMG'}))}catch(e2){console.warn(e2);return toast('Could not make the image: '+String(e2.message||e2).slice(0,60))}}
+ c.toBlob(b=>{if(!b)return toast('Could not make the image');const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(comps[cur].name||'raid-comp').replace(/[^\w\- ]+/g,'')+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Image saved')})};
 
 const h=location.hash.slice(1);const fromHash=h[0]==='c'?decode(h.slice(1)):null;
 try{const st=JSON.parse(localStorage.getItem('fvRaid3'));if(st&&Array.isArray(st.comps))comps=st.comps.filter(c=>c&&[10,20,40].includes(c.size)).map(c=>({name:String(c.name||'Comp').slice(0,30),size:c.size,slots:clean(c.slots||[],c.size)}));if(st&&Number.isInteger(st.cur))cur=st.cur}catch(e){}
