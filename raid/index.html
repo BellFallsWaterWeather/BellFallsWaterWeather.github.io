@@ -176,7 +176,7 @@ const COV=()=>{const N=NEED[size],G=size/5;return [
   ['Grace of Air','Air too: needs a 2nd shaman beside Windfury.',2,sl=>has(sl,isC('Shaman'))],
   ['Strength of Earth','Earth totem.',1,sl=>has(sl,isC('Shaman'))]]],
  ['Party (per group)',[
-  ['Paladin aura','Groups with a paladin.',G,sl=>groupsWith(sl,isC('Paladin'))],
+  ['Paladin aura (Devotion · Concentration · Retribution)','Party only in Forever: groups with a paladin. Resistance auras are raid-wide.',G,sl=>groupsWith(sl,isC('Paladin'))],
   ['Mana Spring / Healing Stream','Groups with a shaman.',Math.min(G,2),sl=>groupsWith(sl,isC('Shaman'))],
   ['Mana Tide','Resto shaman talent, party only.',1,sl=>has(sl,isS('Shaman','Resto'))],
   ['Stoneskin · Windwall · Grounding · Tremor','Shaman party totems.',1,sl=>has(sl,isC('Shaman'))],
