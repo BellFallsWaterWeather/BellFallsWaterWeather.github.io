@@ -38,6 +38,8 @@ header p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .tab>button{border:0;background:transparent;color:var(--mute);font-weight:700;min-height:38px;padding:6px 12px;white-space:nowrap}
 .tab>button small{margin-left:6px;padding:1px 6px;border-radius:5px;background:#0005;font-size:12px}
 .tab.on{border-color:var(--gold);background:#3a2e1d}.tab.on>button{color:var(--gold)}
+.tab .ren{padding:6px 8px;font-size:15px;color:var(--mute)}.tab .ren:hover{color:var(--gold)}
+.tab input{width:150px;min-height:38px;background:#120f0b;border:0;border-right:1px solid var(--line);color:var(--gold);font:700 16px 'Source Sans 3';padding:4px 10px}
 .tab .del{padding:6px 10px;font-size:18px;line-height:1;color:var(--mute)}.tab .del:hover{color:var(--bad)}
 .add{min-height:38px;padding:6px 12px;border-radius:8px;border:1px dashed var(--gold);background:transparent;color:var(--gold);font-weight:700}
 .add:hover{background:#3a2e1d}
@@ -268,7 +270,7 @@ function renderCov(){
  $('counts').innerHTML=`<span class="pill">Tanks <b>${t}</b></span><span class="pill">Healers <b>${h}</b></span><span class="pill">Melee <b>${m}</b></span><span class="pill">Ranged <b>${n-t-h-m}</b></span><span class="pill${n===size?' full':''}"><b>${n}</b>/${size}</span>`;
  $('armor').innerHTML=['Cloth','Leather','Mail','Plate'].map(a=>`<span>${a} <b>${has(sl,x=>ARM[x.cls]===a)}</b></span>`).join('');
  $('sub').textContent=`${size}-man · ${size/5} groups of 5`;
- $('tablist').innerHTML=comps.map((c,i)=>`<div class="tab${i===cur?' on':''}"><button data-tab="${i}"><span class="tn"></span><small>${c.size}</small></button>${comps.length>1?`<button class="del" data-del="${i}" aria-label="Delete comp">×</button>`:''}</div>`).join('');
+ $('tablist').innerHTML=comps.map((c,i)=>`<div class="tab${i===cur?' on':''}"><button data-tab="${i}"><span class="tn"></span><small>${c.size}</small></button>${i===cur?`<button class="ren" data-ren="${i}" aria-label="Rename comp" title="Rename">✎</button>`:''}${comps.length>1?`<button class="del" data-del="${i}" aria-label="Delete comp">×</button>`:''}</div>`).join('');
  document.querySelectorAll('.tab .tn').forEach((el,i)=>{el.textContent=comps[i].name});
  if(document.activeElement!==$('cname'))$('cname').value=comps[cur].name;
 }
@@ -294,12 +296,18 @@ function parseLine(line){
 
 document.addEventListener('click',e=>{
  const sp=e.target.closest('.spec');if(sp){brush=brush===+sp.dataset.s?null:+sp.dataset.s;render();return}
- const tb=e.target.closest('[data-tab]');if(tb){cur=+tb.dataset.tab;brush=null;bind();render();return}
+ const rn=e.target.closest('[data-ren]');if(rn){startRename(+rn.dataset.ren);return}
+ const tb=e.target.closest('[data-tab]');if(tb){const i=+tb.dataset.tab;if(e.detail>=2){startRename(i);return}if(i!==cur){cur=i;brush=null;bind();render()}return}
  const dl=e.target.closest('[data-del]');if(dl){push();const i=+dl.dataset.del,nm=comps[i].name;comps.splice(i,1);if(cur>=i&&cur>0)cur--;bind();render();toast(nm+' deleted. Undo brings it back.');return}
  const ad=e.target.closest('[data-add]');if(ad){if(comps.length>=20)return toast('20 comps max');push();comps.push(newComp(+ad.dataset.add));cur=comps.length-1;bind();render();toast('New '+ad.dataset.add+'-man comp');return}
  const x=e.target.closest('[data-x]');if(x){push();slots[+x.dataset.x]=null;render();return}
  const sl=e.target.closest('.slot');if(sl&&brush!==null&&!e.target.matches('input')){place(+sl.dataset.i,brush);return}
 });
+function startRename(i){const btn=document.querySelector(`[data-tab="${i}"]`);if(!btn)return;
+ const inp=document.createElement('input');inp.value=comps[i].name;inp.maxLength=30;inp.setAttribute('aria-label','Comp name');
+ let done=false;const finish=ok=>{if(done)return;done=true;if(ok){const v=inp.value.trim().slice(0,30);if(v&&v!==comps[i].name){push();comps[i].name=v}}render()};
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter')finish(true);else if(e.key==='Escape')finish(false);e.stopPropagation()});
+ inp.addEventListener('blur',()=>finish(true));btn.replaceWith(inp);inp.focus();inp.select()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&brush!==null){brush=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='cname'){comps[cur].name=e.target.value.slice(0,30)||`Comp ${cur+1}`;document.querySelectorAll('.tab .tn')[cur].textContent=comps[cur].name;save();return}
  if(e.target.dataset.n){slots[+e.target.dataset.n].n=e.target.value;save()}});
