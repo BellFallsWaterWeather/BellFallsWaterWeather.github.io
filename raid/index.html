@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forever Raid Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a raid leader's war table, confident and quick to read
+   IDEA: the in-game raid frame + a guild officer's buff checklist
+   PICTURE: the four group frames themselves, filled with class icons
+   COLOUR and TYPE: carved stone ground, gold trim, official class colours; Cinzel titles, Source Sans body
+   LAYOUT: class palette left, groups centre, coverage ledger right; stacks on phones */
+:root{color-scheme:dark;--bg:#14110d;--panel:#1f1a14;--panel2:#29221a;--line:#4a3c28;--gold:#e8b64c;--ink:#efe6d4;--mute:#a89a82;--ok:#5fbf6a;--warn:#e0a33a;--bad:#d85a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at top,#2a2117 0%,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0;line-height:1.1;text-wrap:balance}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;padding:22px max(3vw,16px) 16px;border-bottom:1px solid var(--line);background:linear-gradient(#241d15,#1a150f)}
+header h1{font-size:clamp(24px,3.4vw,38px);color:var(--gold);text-shadow:0 2px 0 #000}
+header p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.counts{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-weight:600;white-space:nowrap}
+.pill b{font-size:18px}.pill.full{border-color:var(--ok)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:600}
+.btn:hover{border-color:var(--gold)}.btn.gold{background:linear-gradient(#f0c560,#b9852a);color:#1a1208;border-color:#f0c560}
+</style>
+<header>
+  <div>
+    <h1>Forever Raid Planner</h1>
+    <p>20-man · 4 groups of 5 · buffs as changed in WoW Forever</p>
+  </div>
+  <div class="counts" id="counts"></div>
+  <div class="tools">
+    <button class="btn" id="undo">Undo</button>
+    <button class="btn" id="clear">Clear</button>
+    <button class="btn gold" id="share">Copy share link</button>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:18px;padding:18px max(3vw,16px) 40px;max-width:1600px;margin:0 auto}
+@media(max-width:1180px){main{grid-template-columns:240px minmax(0,1fr)}#cov{grid-column:1/-1}}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #0006,inset 0 1px 0 #ffffff0d}
+.card>h2{font-size:17px;color:var(--gold);padding:12px 14px;border-bottom:1px solid var(--line)}
+.hint{color:var(--mute);font-size:14px;padding:10px 14px 0;margin:0}
+.ico{width:32px;height:32px;border-radius:6px;border:1px solid #000;box-shadow:0 0 0 1px #6b5636;flex:none;object-fit:cover;background:#000;display:grid;place-items:center;font:700 13px "Source Sans 3";color:#000}
+.cls{padding:8px 10px}
+.cls h3{display:flex;align-items:center;gap:8px;font-size:15px;padding:6px 4px}
+.specs{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px 8px}
+.spec{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px 4px 4px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px;font-weight:600}
+.spec .ico{width:28px;height:28px}
+.spec[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset;background:#3a2e1d}
+#palette{max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:12px}
+@media(max-width:720px){#palette{position:static;max-height:none}}
+</style>
+<main>
+<section class="card" id="palette" aria-label="Classes">
+  <h2>Classes</h2>
+  <p class="hint">Click a spec, then click a slot. Or drag it in. Drag slots to swap.</p>
+  <div id="classes"></div>
+</section>
+
+<style>
+#groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start}
+@media(max-width:900px){#groups{grid-template-columns:minmax(0,1fr)}}
+.grp>h2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grp>h2 small{font:600 13px "Source Sans 3";color:var(--mute)}
+.slot{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:6px 8px;border-radius:8px;border:1px dashed var(--line);min-height:52px;background:#16120d;transition:border-color .15s,background .15s}
+.slot.f{border-style:solid;border-left:4px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 18%,#16120d),#16120d 70%)}
+.slot.over{border-color:var(--gold);background:#2d2416}
+.slot.armed:not(.f){border-color:var(--gold)}
+.slot .who{flex:1;display:grid}
+.slot .sn{font-weight:700;color:var(--c);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot input{background:transparent;border:0;border-bottom:1px solid transparent;color:var(--ink);font:16px "Source Sans 3";padding:0;width:100%}
+.slot input:focus{border-bottom-color:var(--gold);outline:0}
+.slot input::placeholder{color:#7d705c}
+.empty{color:#7d705c;font-size:14px;flex:1}
+.role{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#0006;color:var(--mute);white-space:nowrap}
+.x{width:36px;height:36px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:20px;line-height:1}
+.x:hover{background:#0005;color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 12px}
+.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.chip.on{color:#16120d;background:var(--gold);border-color:var(--gold)}
+</style>
+<section id="groups" aria-label="Raid groups"></section>
+
+<style>
+#cov ul{list-style:none;margin:0;padding:6px 0}
+#cov li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 14px;border-bottom:1px solid #ffffff0a}
+#cov li .dot{width:14px;height:14px;border-radius:50%;margin-top:4px;background:var(--bad);box-shadow:0 0 8px var(--bad)}
+#cov li.ok .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#cov li.part .dot{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+#cov li b{font-weight:600}#cov li p{margin:1px 0 0;color:var(--mute);font-size:13px}
+#cov li .n{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cov h3{font-size:13px;color:var(--mute);padding:12px 14px 2px;font-family:"Source Sans 3";text-transform:none;font-weight:700}
+.note{color:var(--mute);font-size:13px;padding:10px 14px 14px;margin:0;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(80px);background:var(--gold);color:#16120d;font-weight:700;padding:10px 18px;border-radius:999px;transition:transform .25s;z-index:9}
+#toast.show{transform:translateX(-50%) translateY(0)}
+footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 30px}
+</style>
+<section class="card" id="cov" aria-label="Buff and debuff coverage">
+  <h2>Coverage</h2>
+  <div id="covlist"></div>
+  <p class="note">Forever makes Battle Shout, Trueshot, Leader of the Pack, Moonkin, Grace of Air, Strength of Earth, Windfury and Flametongue raid-wide. Shadow Weaving, Imp. Scorch, Winter's Chill and Imp. Shadow Bolt only help the caster. Expose Armor vs Sunder stacking is not confirmed for Forever.</p>
+</section>
+</main>
+<footer>Class and spell icons load from Wowhead's image server. World of Warcraft is a trademark of Blizzard Entertainment. Fan-made tool.</footer>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const IMG='https://wow.zamimg.com/images/wow/icons/large/';
+const CL={
+ Warrior:{c:'#C79C6E',i:'classicon_warrior'},Paladin:{c:'#F58CBA',i:'classicon_paladin'},Hunter:{c:'#ABD473',i:'classicon_hunter'},
+ Rogue:{c:'#FFF569',i:'classicon_rogue'},Priest:{c:'#F0F0F0',i:'classicon_priest'},Shaman:{c:'#2F8FFF',i:'classicon_shaman'},
+ Mage:{c:'#69CCF0',i:'classicon_mage'},Warlock:{c:'#9482C9',i:'classicon_warlock'},Druid:{c:'#FF7D0A',i:'classicon_druid'}};
+const S=[
+ ['Warrior','Arms','Melee','ability_warrior_savageblow'],['Warrior','Fury','Melee','ability_warrior_innerrage'],['Warrior','Protection','Tank','inv_shield_06'],
+ ['Paladin','Holy','Healer','spell_holy_holybolt'],['Paladin','Protection','Tank','spell_holy_devotionaura'],['Paladin','Retribution','Melee','spell_holy_auraoflight'],
+ ['Hunter','Beast Mastery','Ranged','ability_hunter_beasttaming'],['Hunter','Marksmanship','Ranged','ability_marksmanship'],['Hunter','Survival','Ranged','ability_hunter_swiftstrike'],
+ ['Rogue','Assassination','Melee','ability_rogue_eviscerate'],['Rogue','Combat','Melee','ability_backstab'],['Rogue','Subtlety','Melee','ability_stealth'],
+ ['Priest','Discipline','Healer','spell_holy_wordfortitude'],['Priest','Holy','Healer','spell_holy_renew'],['Priest','Shadow','Caster','spell_shadow_shadowwordpain'],
+ ['Shaman','Elemental','Caster','spell_nature_lightning'],['Shaman','Enhancement','Melee','spell_nature_lightningshield'],['Shaman','Restoration','Healer','spell_nature_magicimmunity'],
+ ['Mage','Arcane','Caster','spell_holy_magicalsentry'],['Mage','Fire','Caster','spell_fire_firebolt02'],['Mage','Frost','Caster','spell_frost_frostbolt02'],
+ ['Warlock','Affliction','Caster','spell_shadow_deathcoil'],['Warlock','Demonology','Caster','spell_shadow_metamorphosis'],['Warlock','Destruction','Caster','spell_shadow_rainoffire'],
+ ['Druid','Balance','Caster','spell_nature_starfall'],['Druid','Feral (Bear)','Tank','ability_racial_bearform'],['Druid','Feral (Cat)','Melee','ability_druid_catform'],['Druid','Restoration','Healer','spell_nature_healingtouch']
+].map((a,id)=>({id,cls:a[0],spec:a[1],role:a[2],icon:a[3]}));
+const has=(sl,f)=>sl.filter(s=>s&&f(S[s.s])).length;
+const isC=c=>x=>x.cls===c, isS=(c,p)=>x=>x.cls===c&&x.spec.startsWith(p);
+const COV=[
+ ['Roles',[
+  ['Tanks','2–3',2,sl=>has(sl,x=>x.role==='Tank')],
+  ['Healers','4–5',4,sl=>has(sl,x=>x.role==='Healer')],
+  ['DPS','12–14',12,sl=>has(sl,x=>!['Tank','Healer'].includes(x.role))]]],
+ ['Raid buffs',[
+  ['Battle Shout','Warrior. Raid-wide in Forever.',1,sl=>has(sl,isC('Warrior'))],
+  ['Greater Blessings','1 blessing per paladin: 3 for Kings, Might, Wisdom.',3,sl=>has(sl,isC('Paladin'))],
+  ['Gift of the Wild','Druid.',1,sl=>has(sl,isC('Druid'))],
+  ['Leader of the Pack','Feral druid. 3% crit, raid-wide.',1,sl=>has(sl,isS('Druid','Feral'))],
+  ['Moonkin Aura','Balance druid. 3% spell crit, raid-wide.',1,sl=>has(sl,isS('Druid','Balance'))],
+  ['Shaman totems','Windfury + Grace of Air are both Air: 2 shamans.',2,sl=>has(sl,isC('Shaman'))],
+  ['Prayer of Fortitude','Priest. Spirit, Shadow Prot, Fear Ward too.',1,sl=>has(sl,isC('Priest'))],
+  ['Arcane Brilliance','Mage.',1,sl=>has(sl,isC('Mage'))],
+  ['Trueshot Aura','MM hunter. Raid-wide in Forever.',1,sl=>has(sl,isS('Hunter','Marks'))],
+  ['Power Infusion','Discipline priest.',1,sl=>has(sl,isS('Priest','Disc'))],
+  ['Innervate / Rebirth','Druid.',1,sl=>has(sl,isC('Druid'))]]],
+ ['Boss debuffs',[
+  ['Sunder Armor','Warrior. 5 stacks.',1,sl=>has(sl,isC('Warrior'))],
+  ['Faerie Fire','Druid.',1,sl=>has(sl,isC('Druid'))],
+  ['Curses: Elements + Recklessness','1 curse per warlock.',2,sl=>has(sl,isC('Warlock'))],
+  ['Judgements: Crusader + Wisdom','1 judgement per paladin.',2,sl=>has(sl,isC('Paladin'))],
+  ["Hunter's Mark",'Hunter.',1,sl=>has(sl,isC('Hunter'))],
+  ['Expose Armor','Rogue.',1,sl=>has(sl,isC('Rogue'))],
+  ['Demo Shout / Roar','Warrior or bear.',1,sl=>has(sl,x=>x.cls==='Warrior'||x.spec==='Feral (Bear)')],
+  ['Hit debuff (Insect Swarm / Scorpid)','Balance druid or hunter, −2% enemy hit.',1,sl=>has(sl,x=>x.cls==='Hunter'||x.spec==='Balance')]]]];
+const PARTY=[['Aura',isC('Paladin')],['Mana Spring',isC('Shaman')],['Mana Tide',isS('Shaman','Resto')],['Blood Pact',isC('Warlock')],['Vampiric Embrace',isS('Priest','Shadow')]];
+
+let slots=Array(20).fill(null), hist=[], brush=null;
+const $=id=>document.getElementById(id);
+const icon=(name,c,label)=>`<img class="ico" alt="" src="${IMG}${name}.jpg" data-c="${c}" data-l="${label}" loading="lazy">`;
+document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.classList.contains('ico')){const d=document.createElement('span');d.className='ico';d.style.background=t.dataset.c;d.textContent=t.dataset.l;t.replaceWith(d)}},true);
+
+function save(){try{localStorage.setItem('fvRaid',JSON.stringify(slots))}catch(e){}}
+function push(){hist.push(JSON.stringify(slots));if(hist.length>50)hist.shift()}
+function encode(){return btoa(unescape(encodeURIComponent(JSON.stringify(slots.map(s=>s?[s.s,s.n||'']:0)))))}
+function decode(h){try{const a=JSON.parse(decodeURIComponent(escape(atob(h))));if(Array.isArray(a)&&a.length===20)return a.map(v=>Array.isArray(v)&&S[v[0]]?{s:v[0],n:String(v[1]||'').slice(0,24)}:null)}catch(e){}return null}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)}
+
+function renderPalette(){
+ $('classes').innerHTML=Object.keys(CL).map(c=>`<div class="cls"><h3 style="color:${CL[c].c}">${icon(CL[c].i,CL[c].c,c[0])}${c}</h3><div class="specs">${
+  S.filter(x=>x.cls===c).map(x=>`<button class="spec" draggable="true" data-s="${x.id}" aria-pressed="${brush===x.id}" title="${c} – ${x.spec} (${x.role})">${icon(x.icon,CL[c].c,x.spec[0])}${x.spec}</button>`).join('')}</div></div>`).join('');
+}
+function renderGroups(){
+ $('groups').innerHTML=[0,1,2,3].map(g=>{
+  const gs=slots.slice(g*5,g*5+5);
+  return `<div class="card grp"><h2>Group ${g+1}<small>${gs.filter(Boolean).length}/5</small></h2>${gs.map((s,k)=>{
+   const i=g*5+k;
+   if(!s)return `<div class="slot${brush!==null?' armed':''}" data-i="${i}"><span class="ico" style="background:#2a2219;border-color:#3a2f20"></span><span class="empty">${brush!==null?'Click to place':'Empty slot'}</span></div>`;
+   const x=S[s.s],c=CL[x.cls].c;
+   return `<div class="slot f" draggable="true" data-i="${i}" style="--c:${c}">${icon(x.icon,c,x.spec[0])}<div class="who"><span class="sn">${x.cls} · ${x.spec}</span><input data-n="${i}" placeholder="Player name" maxlength="24" aria-label="Player name"></div><span class="role">${x.role}</span><button class="x" data-x="${i}" aria-label="Remove">×</button></div>`}).join('')}
+   <div class="chips">${PARTY.map(([n,f])=>`<span class="chip${has(gs,f)?' on':''}">${n}</span>`).join('')}</div></div>`}).join('');
+ document.querySelectorAll('[data-n]').forEach(inp=>{inp.value=slots[+inp.dataset.n].n||''});
+}
+function renderCov(){
+ $('covlist').innerHTML=COV.map(([h,rows])=>`<h3>${h}</h3><ul>${rows.map(([n,d,need,f])=>{const v=f(slots);return `<li class="${v>=need?'ok':v>0?'part':''}"><span class="dot"></span><div><b>${n}</b><p>${d}</p></div><span class="n">${v}/${need}</span></li>`}).join('')}</ul>`).join('');
+ const t=has(slots,x=>x.role==='Tank'),h=has(slots,x=>x.role==='Healer'),n=slots.filter(Boolean).length;
+ $('counts').innerHTML=`<span class="pill">Tanks <b>${t}</b></span><span class="pill">Healers <b>${h}</b></span><span class="pill">DPS <b>${n-t-h}</b></span><span class="pill${n===20?' full':''}"><b>${n}</b>/20</span>`;
+}
+function render(){renderPalette();renderGroups();renderCov();save()}
+
+function place(i,sid){push();slots[i]={s:sid,n:slots[i]&&S[slots[i].s].cls===S[sid].cls?slots[i].n:''};render()}
+function swap(a,b){if(a===b)return;push();[slots[a],slots[b]]=[slots[b],slots[a]];render()}
+
+document.addEventListener('click',e=>{
+ const sp=e.target.closest('.spec');if(sp){brush=brush===+sp.dataset.s?null:+sp.dataset.s;render();return}
+ const x=e.target.closest('[data-x]');if(x){push();slots[+x.dataset.x]=null;render();return}
+ const sl=e.target.closest('.slot');if(sl&&brush!==null&&!e.target.matches('input')){place(+sl.dataset.i,brush);return}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&brush!==null){brush=null;render()}});
+document.addEventListener('input',e=>{if(e.target.dataset.n){slots[+e.target.dataset.n].n=e.target.value;save()}});
+document.addEventListener('dragstart',e=>{const sp=e.target.closest('.spec'),sl=e.target.closest('.slot.f');
+ if(sp)e.dataTransfer.setData('text/plain','s'+sp.dataset.s);else if(sl)e.dataTransfer.setData('text/plain','i'+sl.dataset.i)});
+document.addEventListener('dragover',e=>{const sl=e.target.closest('.slot');if(sl){e.preventDefault();sl.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const sl=e.target.closest('.slot');if(sl)sl.classList.remove('over')});
+document.addEventListener('drop',e=>{const sl=e.target.closest('.slot');if(!sl)return;e.preventDefault();
+ const d=e.dataTransfer.getData('text/plain'),i=+sl.dataset.i;if(d[0]==='s')place(i,+d.slice(1));else if(d[0]==='i')swap(+d.slice(1),i)});
+$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');slots=JSON.parse(hist.pop());render()};
+$('clear').onclick=()=>{if(!slots.some(Boolean))return;push();slots=Array(20).fill(null);render();toast('Cleared. Undo brings it back.')};
+$('share').onclick=async()=>{const url=location.href.split('#')[0]+'#c'+encode();try{history.replaceState(null,'',url)}catch(e){}
+ try{await navigator.clipboard.writeText(url);toast('Share link copied')}catch(e){toast('Copy the link from the address bar')}};
+
+const h=location.hash.slice(1);let fromHash=h[0]==='c'?decode(h.slice(1)):null;
+if(fromHash)slots=fromHash;else{try{const s=JSON.parse(localStorage.getItem('fvRaid'));if(Array.isArray(s)&&s.length===20)slots=s.map(v=>v&&S[v.s]?{s:v.s,n:String(v.n||'').slice(0,24)}:null)}catch(e){}}
+render();
+}
+</script>
+</body>
+</html>
