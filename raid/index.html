@@ -33,7 +33,15 @@ header p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
 .btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:600}
 .btn:hover{border-color:var(--gold)}
-.size{display:inline-flex;margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.size button{min-width:52px;min-height:36px;border:0;background:var(--panel2);color:var(--mute);font-weight:700}.size button[aria-pressed=true]{background:var(--gold);color:#16120d}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(2vw,12px);border-bottom:1px solid var(--line);background:#18130e}
+.tab{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}
+.tab>button{border:0;background:transparent;color:var(--mute);font-weight:700;min-height:38px;padding:6px 12px;white-space:nowrap}
+.tab>button small{margin-left:6px;padding:1px 6px;border-radius:5px;background:#0005;font-size:12px}
+.tab.on{border-color:var(--gold);background:#3a2e1d}.tab.on>button{color:var(--gold)}
+.tab .del{padding:6px 10px;font-size:18px;line-height:1;color:var(--mute)}.tab .del:hover{color:var(--bad)}
+.add{min-height:38px;padding:6px 12px;border-radius:8px;border:1px dashed var(--gold);background:transparent;color:var(--gold);font-weight:700}
+.add:hover{background:#3a2e1d}
+#cname{min-height:38px;width:200px;background:#120f0b;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:16px "Source Sans 3";padding:4px 10px;margin-left:auto}
 .armor{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}.armor span{font-size:13px;padding:3px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--gold);border-radius:12px;width:min(560px,92vw);padding:18px}dialog::backdrop{background:#000a}
 dialog textarea{width:100%;min-height:200px;background:#120f0b;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:15px/1.5 "Source Sans 3";padding:10px}
@@ -43,7 +51,6 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}dialog
   <div>
     <h1>Forever Raid Planner</h1>
     <p><span id="sub">20-man · 4 groups of 5</span> · buffs as changed in WoW Forever</p>
-    <div class="size" role="group" aria-label="Raid size"><button data-size="10">10</button><button data-size="20">20</button><button data-size="40">40</button></div>
   </div>
   <div class="counts" id="counts"></div>
   <div class="tools">
@@ -54,6 +61,9 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}dialog
     <button class="btn gold" id="share">Copy share link</button>
   </div>
 </header>
+<nav class="tabs" aria-label="Comps"><div id="tablist" style="display:contents"></div>
+  <button class="add" data-add="10">+ 10</button><button class="add" data-add="20">+ 20</button><button class="add" data-add="40">+ 40</button>
+  <input id="cname" maxlength="30" aria-label="Comp name" placeholder="Comp name"></nav>
 
 <style>
 main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(520px,42%);gap:16px;padding:16px max(2vw,12px) 40px;max-width:2600px;margin:0 auto;align-items:start}
@@ -220,18 +230,20 @@ const COV=()=>{const N=NEED[size],G=size/5;return [
   ['Poison','Druid, paladin, shaman.',2,sl=>has(sl,any('Druid','Paladin','Shaman'))]]]]};
 const PARTY=[['Aura',isC('Paladin')],['Mana Spring',isC('Shaman')],['Mana Tide',isS('Shaman','Resto')],['Healing Stream',isC('Shaman')],['Blood Pact',isC('Warlock')],['Vampiric Embrace',isS('Priest','Shadow')]];
 
-let size=20, slots=Array(40).fill(null), hist=[], brush=null;
+let comps=[], cur=0, size=20, slots=Array(20).fill(null), hist=[], brush=null;
+function newComp(sz,name){return {name:name||`Comp ${comps.length+1}`,size:sz,slots:Array(sz).fill(null)}}
+function bind(){cur=Math.max(0,Math.min(cur,comps.length-1));size=comps[cur].size;slots=comps[cur].slots}
 const live=()=>slots.slice(0,size);
 const $=id=>document.getElementById(id);
 const icon=(name,c,label)=>`<img class="ico" alt="" src="${IMG}${name}.jpg" data-c="${c}" data-l="${label}" loading="lazy">`;
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.classList.contains('ico')){const d=document.createElement('span');d.className='ico';d.style.background=t.dataset.c;d.textContent=t.dataset.l;t.replaceWith(d)}},true);
 
-function save(){try{localStorage.setItem('fvRaid2',JSON.stringify({size,slots}))}catch(e){}}
-function push(){hist.push(JSON.stringify({size,slots}));if(hist.length>50)hist.shift()}
-function clean(a){const out=Array(40).fill(null);a.slice(0,40).forEach((v,i)=>{if(v&&S[v.s])out[i]={s:v.s,n:String(v.n||'').slice(0,24)}});return out}
-function encode(){return btoa(unescape(encodeURIComponent(JSON.stringify([size,live().map(s=>s?[s.s,s.n||'']:0)]))))}
+function save(){try{localStorage.setItem('fvRaid3',JSON.stringify({comps,cur}))}catch(e){}}
+function push(){hist.push(JSON.stringify({comps,cur}));if(hist.length>50)hist.shift()}
+function clean(a,n=40){const out=Array(n).fill(null);a.slice(0,n).forEach((v,i)=>{if(v&&S[v.s])out[i]={s:v.s,n:String(v.n||'').slice(0,24)}});return out}
+function encode(){return btoa(unescape(encodeURIComponent(JSON.stringify([size,slots.map(s=>s?[s.s,s.n||'']:0),comps[cur].name]))))}
 function decode(h){try{const a=JSON.parse(decodeURIComponent(escape(atob(h))));let sz=20,arr=a;if(typeof a[0]==='number'&&Array.isArray(a[1])){sz=a[0];arr=a[1]}
- if(![10,20,40].includes(sz)||!Array.isArray(arr))return null;return {size:sz,slots:clean(arr.map(v=>Array.isArray(v)?{s:v[0],n:v[1]}:null))}}catch(e){}return null}
+ if(![10,20,40].includes(sz)||!Array.isArray(arr))return null;return {size:sz,slots:clean(arr.map(v=>Array.isArray(v)?{s:v[0],n:v[1]}:null),sz),name:typeof a[2]==='string'?a[2].slice(0,30):''}}catch(e){}return null}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000)}
 
 function renderPalette(){
@@ -256,7 +268,9 @@ function renderCov(){
  $('counts').innerHTML=`<span class="pill">Tanks <b>${t}</b></span><span class="pill">Healers <b>${h}</b></span><span class="pill">Melee <b>${m}</b></span><span class="pill">Ranged <b>${n-t-h-m}</b></span><span class="pill${n===size?' full':''}"><b>${n}</b>/${size}</span>`;
  $('armor').innerHTML=['Cloth','Leather','Mail','Plate'].map(a=>`<span>${a} <b>${has(sl,x=>ARM[x.cls]===a)}</b></span>`).join('');
  $('sub').textContent=`${size}-man · ${size/5} groups of 5`;
- document.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.size===size));
+ $('tablist').innerHTML=comps.map((c,i)=>`<div class="tab${i===cur?' on':''}"><button data-tab="${i}"><span class="tn"></span><small>${c.size}</small></button>${comps.length>1?`<button class="del" data-del="${i}" aria-label="Delete comp">×</button>`:''}</div>`).join('');
+ document.querySelectorAll('.tab .tn').forEach((el,i)=>{el.textContent=comps[i].name});
+ if(document.activeElement!==$('cname'))$('cname').value=comps[cur].name;
 }
 function render(){renderPalette();renderGroups();renderCov();save()}
 
@@ -280,22 +294,25 @@ function parseLine(line){
 
 document.addEventListener('click',e=>{
  const sp=e.target.closest('.spec');if(sp){brush=brush===+sp.dataset.s?null:+sp.dataset.s;render();return}
- const sz=e.target.closest('[data-size]');if(sz){const n=+sz.dataset.size;if(n!==size){if(n<size&&slots.slice(n,size).some(Boolean))toast('Players past '+n+' are kept, just hidden');size=n;render()}return}
+ const tb=e.target.closest('[data-tab]');if(tb){cur=+tb.dataset.tab;brush=null;bind();render();return}
+ const dl=e.target.closest('[data-del]');if(dl){push();const i=+dl.dataset.del,nm=comps[i].name;comps.splice(i,1);if(cur>=i&&cur>0)cur--;bind();render();toast(nm+' deleted. Undo brings it back.');return}
+ const ad=e.target.closest('[data-add]');if(ad){if(comps.length>=20)return toast('20 comps max');push();comps.push(newComp(+ad.dataset.add));cur=comps.length-1;bind();render();toast('New '+ad.dataset.add+'-man comp');return}
  const x=e.target.closest('[data-x]');if(x){push();slots[+x.dataset.x]=null;render();return}
  const sl=e.target.closest('.slot');if(sl&&brush!==null&&!e.target.matches('input')){place(+sl.dataset.i,brush);return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&brush!==null){brush=null;render()}});
-document.addEventListener('input',e=>{if(e.target.dataset.n){slots[+e.target.dataset.n].n=e.target.value;save()}});
+document.addEventListener('input',e=>{if(e.target.id==='cname'){comps[cur].name=e.target.value.slice(0,30)||`Comp ${cur+1}`;document.querySelectorAll('.tab .tn')[cur].textContent=comps[cur].name;save();return}
+ if(e.target.dataset.n){slots[+e.target.dataset.n].n=e.target.value;save()}});
 document.addEventListener('dragstart',e=>{const sp=e.target.closest('.spec'),sl=e.target.closest('.slot.f');
  if(sp)e.dataTransfer.setData('text/plain','s'+sp.dataset.s);else if(sl)e.dataTransfer.setData('text/plain','i'+sl.dataset.i)});
 document.addEventListener('dragover',e=>{const sl=e.target.closest('.slot');if(sl){e.preventDefault();sl.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const sl=e.target.closest('.slot');if(sl)sl.classList.remove('over')});
 document.addEventListener('drop',e=>{const sl=e.target.closest('.slot');if(!sl)return;e.preventDefault();
  const d=e.dataTransfer.getData('text/plain'),i=+sl.dataset.i;if(d[0]==='s')place(i,+d.slice(1));else if(d[0]==='i')swap(+d.slice(1),i)});
-$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');const h=JSON.parse(hist.pop());size=h.size;slots=h.slots;render()};
+$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');const h=JSON.parse(hist.pop());comps=h.comps;cur=h.cur;bind();render()};
 $('clear').onclick=()=>{if(!live().some(Boolean))return;push();for(let i=0;i<size;i++)slots[i]=null;render();toast('Cleared. Undo brings it back.')};
-$('share').onclick=async()=>{const url=location.href.split('#')[0]+'#c'+encode();try{history.replaceState(null,'',url)}catch(e){}
- try{await navigator.clipboard.writeText(url);toast('Share link copied')}catch(e){toast('Copy the link from the address bar')}};
+$('share').onclick=async()=>{const url=location.href.split('#')[0]+'#c'+encode();
+ try{await navigator.clipboard.writeText(url);toast('Share link copied')}catch(e){$('cname').blur();toast('Copy failed: '+url.slice(0,40)+'…')}};
 const dlg=$('dlg');
 $('import').onclick=()=>{$('roster').value='';try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}$('roster').focus()};
 $('dlgNo').onclick=()=>dlg.close();
@@ -308,9 +325,11 @@ $('shot').onclick=async()=>{if(!window.html2canvas)return toast('Image tool stil
  catch(e){toast('Could not make the image here')}};
 
 const h=location.hash.slice(1);const fromHash=h[0]==='c'?decode(h.slice(1)):null;
-if(fromHash){size=fromHash.size;slots=fromHash.slots}
-else{try{const st=JSON.parse(localStorage.getItem('fvRaid2'));if(st&&[10,20,40].includes(st.size)){size=st.size;slots=clean(st.slots)}
- else{const old=JSON.parse(localStorage.getItem('fvRaid'));if(Array.isArray(old))slots=clean(old)}}catch(e){}}
+try{const st=JSON.parse(localStorage.getItem('fvRaid3'));if(st&&Array.isArray(st.comps))comps=st.comps.filter(c=>c&&[10,20,40].includes(c.size)).map(c=>({name:String(c.name||'Comp').slice(0,30),size:c.size,slots:clean(c.slots||[],c.size)}));if(st&&Number.isInteger(st.cur))cur=st.cur}catch(e){}
+if(!comps.length){try{const st=JSON.parse(localStorage.getItem('fvRaid2'));if(st&&[10,20,40].includes(st.size))comps=[{name:'Comp 1',size:st.size,slots:clean(st.slots,st.size)}]}catch(e){}}
+if(!comps.length)comps=[newComp(20,'Comp 1')];
+if(fromHash){comps.push({name:fromHash.name||'Shared comp',size:fromHash.size,slots:fromHash.slots});cur=comps.length-1;try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}}
+bind();
 render();
 }
 </script>
