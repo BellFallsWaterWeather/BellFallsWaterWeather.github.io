@@ -32,17 +32,25 @@ header p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .pill b{font-size:18px}.pill.full{border-color:var(--ok)}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
 .btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:600}
-.btn:hover{border-color:var(--gold)}.btn.gold{background:linear-gradient(#f0c560,#b9852a);color:#1a1208;border-color:#f0c560}
+.btn:hover{border-color:var(--gold)}
+.size{display:inline-flex;margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.size button{min-width:52px;min-height:36px;border:0;background:var(--panel2);color:var(--mute);font-weight:700}.size button[aria-pressed=true]{background:var(--gold);color:#16120d}
+.armor{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}.armor span{font-size:13px;padding:3px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--gold);border-radius:12px;width:min(560px,92vw);padding:18px}dialog::backdrop{background:#000a}
+dialog textarea{width:100%;min-height:200px;background:#120f0b;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:15px/1.5 "Source Sans 3";padding:10px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}dialog p{color:var(--mute);font-size:14px;margin:6px 0 10px}.btn.gold{background:linear-gradient(#f0c560,#b9852a);color:#1a1208;border-color:#f0c560}
 </style>
 <header>
   <div>
     <h1>Forever Raid Planner</h1>
-    <p>20-man · 4 groups of 5 · buffs as changed in WoW Forever</p>
+    <p><span id="sub">20-man · 4 groups of 5</span> · buffs as changed in WoW Forever</p>
+    <div class="size" role="group" aria-label="Raid size"><button data-size="10">10</button><button data-size="20">20</button><button data-size="40">40</button></div>
   </div>
   <div class="counts" id="counts"></div>
   <div class="tools">
+    <button class="btn" id="import">Paste roster</button>
     <button class="btn" id="undo">Undo</button>
     <button class="btn" id="clear">Clear</button>
+    <button class="btn" id="shot">Save image</button>
     <button class="btn gold" id="share">Copy share link</button>
   </div>
 </header>
@@ -67,12 +75,13 @@ main{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:18px;paddi
 <main>
 <section class="card" id="palette" aria-label="Classes">
   <h2>Classes</h2>
-  <p class="hint">Click a spec, then click a slot. Or drag it in. Drag slots to swap.</p>
+  <p class="hint">Click a spec, then click a slot. Or drag it in. Drag slots to swap. Esc cancels.</p>
   <div id="classes"></div>
 </section>
 
 <style>
 #groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start}
+#groups .grp{align-self:start}
 @media(max-width:900px){#groups{grid-template-columns:minmax(0,1fr)}}
 .grp>h2{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .grp>h2 small{font:600 13px "Source Sans 3";color:var(--mute)}
@@ -112,11 +121,18 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 30px}
 <section class="card" id="cov" aria-label="Buff and debuff coverage">
   <h2>Coverage</h2>
   <div id="covlist"></div>
+  <h3 style="font-size:13px;color:var(--mute);padding:12px 14px 6px;font-family:'Source Sans 3'">Armor types</h3>
+  <div class="armor" id="armor"></div>
   <p class="note">Forever makes Battle Shout, Trueshot, Leader of the Pack, Moonkin, Grace of Air, Strength of Earth, Windfury and Flametongue raid-wide. Shadow Weaving, Imp. Scorch, Winter's Chill and Imp. Shadow Bolt only help the caster. Expose Armor vs Sunder stacking is not confirmed for Forever.</p>
 </section>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
 <footer>Class and spell icons load from Wowhead's image server. World of Warcraft is a trademark of Blizzard Entertainment. Fan-made tool.</footer>
 <div id="toast" role="status"></div>
+<dialog id="dlg"><h2 style="font-size:20px;color:var(--gold)">Paste roster</h2>
+<p>One player per line, like <b>Shrack prot paladin</b> or <b>Nyx, Shadow Priest</b>. Short spec names work (resto, ret, mm, destro, boomkin). Players fill the empty slots in order.</p>
+<textarea id="roster" aria-label="Roster"></textarea>
+<div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn gold" id="dlgGo">Add players</button></div></dialog>
 
 <script>
 {
@@ -136,53 +152,88 @@ const S=[
  ['Warlock','Affliction','Caster','spell_shadow_deathcoil'],['Warlock','Demonology','Caster','spell_shadow_metamorphosis'],['Warlock','Destruction','Caster','spell_shadow_rainoffire'],
  ['Druid','Balance','Caster','spell_nature_starfall'],['Druid','Feral (Bear)','Tank','ability_racial_bearform'],['Druid','Feral (Cat)','Melee','ability_druid_catform'],['Druid','Restoration','Healer','spell_nature_healingtouch']
 ].map((a,id)=>({id,cls:a[0],spec:a[1],role:a[2],icon:a[3]}));
+const ARM={Priest:'Cloth',Mage:'Cloth',Warlock:'Cloth',Rogue:'Leather',Druid:'Leather',Hunter:'Mail',Shaman:'Mail',Warrior:'Plate',Paladin:'Plate'};
 const has=(sl,f)=>sl.filter(s=>s&&f(S[s.s])).length;
-const isC=c=>x=>x.cls===c, isS=(c,p)=>x=>x.cls===c&&x.spec.startsWith(p);
-const COV=[
+const isC=c=>x=>x.cls===c, isS=(c,p)=>x=>x.cls===c&&x.spec.startsWith(p), any=(...cs)=>x=>cs.includes(x.cls);
+const NEED={10:{t:2,h:2,bl:2},20:{t:2,h:4,bl:3},40:{t:3,h:10,bl:4}};
+const groupsWith=(sl,f)=>{let n=0;for(let g=0;g<sl.length/5;g++)if(has(sl.slice(g*5,g*5+5),f))n++;return n};
+const COV=()=>{const N=NEED[size],G=size/5;return [
  ['Roles',[
-  ['Tanks','2–3',2,sl=>has(sl,x=>x.role==='Tank')],
-  ['Healers','4–5',4,sl=>has(sl,x=>x.role==='Healer')],
-  ['DPS','12–14',12,sl=>has(sl,x=>!['Tank','Healer'].includes(x.role))]]],
+  ['Tanks',size===40?'3–4 for 40.':'2 main + off tank.',N.t,sl=>has(sl,x=>x.role==='Tank')],
+  ['Healers',size===10?'2–3 for 10.':size===20?'4–5 for 20.':'10–12 for 40.',N.h,sl=>has(sl,x=>x.role==='Healer')],
+  ['DPS','Everyone else.',size-N.t-N.h,sl=>has(sl,x=>!['Tank','Healer'].includes(x.role))]]],
  ['Raid buffs',[
   ['Battle Shout','Warrior. Raid-wide in Forever.',1,sl=>has(sl,isC('Warrior'))],
-  ['Greater Blessings','1 blessing per paladin: 3 for Kings, Might, Wisdom.',3,sl=>has(sl,isC('Paladin'))],
+  ['Greater Blessings','1 per paladin: Kings, Might, Wisdom'+(size===40?', Salvation.':'.'),N.bl,sl=>has(sl,isC('Paladin'))],
   ['Gift of the Wild','Druid.',1,sl=>has(sl,isC('Druid'))],
+  ['Prayer of Fortitude / Spirit','Priest.',1,sl=>has(sl,isC('Priest'))],
+  ['Arcane Brilliance','Mage.',1,sl=>has(sl,isC('Mage'))],
   ['Leader of the Pack','Feral druid. 3% crit, raid-wide.',1,sl=>has(sl,isS('Druid','Feral'))],
   ['Moonkin Aura','Balance druid. 3% spell crit, raid-wide.',1,sl=>has(sl,isS('Druid','Balance'))],
-  ['Shaman totems','Windfury + Grace of Air are both Air: 2 shamans.',2,sl=>has(sl,isC('Shaman'))],
-  ['Prayer of Fortitude','Priest. Spirit, Shadow Prot, Fear Ward too.',1,sl=>has(sl,isC('Priest'))],
-  ['Arcane Brilliance','Mage.',1,sl=>has(sl,isC('Mage'))],
-  ['Trueshot Aura','MM hunter. Raid-wide in Forever.',1,sl=>has(sl,isS('Hunter','Marks'))],
+  ['Trueshot Aura','MM hunter. Raid-wide in Forever.',1,sl=>has(sl,isS('Hunter','Marks'))]]],
+ ['Raid totems',[
+  ['Windfury / Flametongue','Air (Windfury) and Fire (Flametongue) don\'t stack.',1,sl=>has(sl,isC('Shaman'))],
+  ['Grace of Air','Air too: needs a 2nd shaman beside Windfury.',2,sl=>has(sl,isC('Shaman'))],
+  ['Strength of Earth','Earth totem.',1,sl=>has(sl,isC('Shaman'))]]],
+ ['Party (per group)',[
+  ['Paladin aura','Groups with a paladin.',G,sl=>groupsWith(sl,isC('Paladin'))],
+  ['Mana Spring / Healing Stream','Groups with a shaman.',Math.min(G,2),sl=>groupsWith(sl,isC('Shaman'))],
+  ['Mana Tide','Resto shaman talent, party only.',1,sl=>has(sl,isS('Shaman','Resto'))],
+  ['Stoneskin · Windwall · Grounding · Tremor','Shaman party totems.',1,sl=>has(sl,isC('Shaman'))],
+  ['Blood Pact','Warlock imp, party Stamina.',1,sl=>has(sl,isC('Warlock'))],
+  ['Vampiric Embrace / Dark Inspiration','Shadow priest, party only.',1,sl=>has(sl,isS('Priest','Shadow'))]]],
+ ['Single target',[
   ['Power Infusion','Discipline priest.',1,sl=>has(sl,isS('Priest','Disc'))],
-  ['Innervate / Rebirth','Druid.',1,sl=>has(sl,isC('Druid'))]]],
+  ['Innervate','Druid.',1,sl=>has(sl,isC('Druid'))],
+  ['Fear Ward','Every priest in Forever.',1,sl=>has(sl,isC('Priest'))]]],
  ['Boss debuffs',[
-  ['Sunder Armor','Warrior. 5 stacks.',1,sl=>has(sl,isC('Warrior'))],
-  ['Faerie Fire','Druid.',1,sl=>has(sl,isC('Druid'))],
-  ['Curses: Elements + Recklessness','1 curse per warlock.',2,sl=>has(sl,isC('Warlock'))],
-  ['Judgements: Crusader + Wisdom','1 judgement per paladin.',2,sl=>has(sl,isC('Paladin'))],
+  ['Armor (major): Sunder / Expose','Warrior or rogue. Stacking unconfirmed in Forever.',1,sl=>has(sl,any('Warrior','Rogue'))],
+  ['Armor (minor): Faerie Fire / Recklessness','Druid, or a spare warlock curse.',1,sl=>has(sl,isC('Druid'))+Math.max(0,has(sl,isC('Warlock'))-1)],
+  ['Curse of the Elements','10% magic damage. Warlock.',1,sl=>has(sl,isC('Warlock'))],
+  ['Judgements: Crusader / Wisdom / Light','1 per paladin.',2,sl=>has(sl,isC('Paladin'))],
   ["Hunter's Mark",'Hunter.',1,sl=>has(sl,isC('Hunter'))],
-  ['Expose Armor','Rogue.',1,sl=>has(sl,isC('Rogue'))],
-  ['Demo Shout / Roar','Warrior or bear.',1,sl=>has(sl,x=>x.cls==='Warrior'||x.spec==='Feral (Bear)')],
-  ['Hit debuff (Insect Swarm / Scorpid)','Balance druid or hunter, −2% enemy hit.',1,sl=>has(sl,x=>x.cls==='Hunter'||x.spec==='Balance')]]]];
-const PARTY=[['Aura',isC('Paladin')],['Mana Spring',isC('Shaman')],['Mana Tide',isS('Shaman','Resto')],['Blood Pact',isC('Warlock')],['Vampiric Embrace',isS('Priest','Shadow')]];
+  ['Attack power: Demo Shout / Roar','Warrior or bear.',1,sl=>has(sl,x=>x.cls==='Warrior'||x.spec==='Feral (Bear)')],
+  ['Attack speed: Thunder Clap','Warrior.',1,sl=>has(sl,isC('Warrior'))],
+  ['Casting speed: Curse of Tongues','Warlock (uses a curse slot).',1,sl=>has(sl,isC('Warlock'))],
+  ['Healing: Mortal Strike / Aimed Shot','Arms warrior or MM hunter.',1,sl=>has(sl,x=>x.spec==='Arms'||x.spec==='Marksmanship')],
+  ['2% hit: Insect Swarm / Scorpid Sting','Balance druid or hunter.',1,sl=>has(sl,x=>x.cls==='Hunter'||x.spec==='Balance')]]],
+ ['Resistances',[
+  ['Shadow','Prayer of Shadow Protection, paladin aura.',1,sl=>has(sl,any('Priest','Paladin'))],
+  ['Fire','Paladin aura or shaman totem.',1,sl=>has(sl,any('Paladin','Shaman'))],
+  ['Frost','Paladin aura or shaman totem.',1,sl=>has(sl,any('Paladin','Shaman'))],
+  ['Nature','Aspect of the Wild or shaman totem.',1,sl=>has(sl,any('Hunter','Shaman'))]]],
+ ['Utility',[
+  ['Combat res','Rebirth (druid), Soulstone (warlock).',2,sl=>has(sl,any('Druid','Warlock'))],
+  ['Summons + Healthstones','Warlock.',1,sl=>has(sl,isC('Warlock'))],
+  ['Offensive dispel: Magic','Purge (shaman), Dispel Magic (priest).',1,sl=>has(sl,any('Shaman','Priest'))],
+  ['Offensive dispel: Frenzy','Tranquilizing Shot (hunter).',1,sl=>has(sl,isC('Hunter'))]]],
+ ['Defensive dispels',[
+  ['Magic','Priest, paladin.',2,sl=>has(sl,any('Priest','Paladin'))],
+  ['Curse','Mage, druid.',2,sl=>has(sl,any('Mage','Druid'))],
+  ['Disease','Priest, paladin, shaman.',2,sl=>has(sl,any('Priest','Paladin','Shaman'))],
+  ['Poison','Druid, paladin, shaman.',2,sl=>has(sl,any('Druid','Paladin','Shaman'))]]]]};
+const PARTY=[['Aura',isC('Paladin')],['Mana Spring',isC('Shaman')],['Mana Tide',isS('Shaman','Resto')],['Healing Stream',isC('Shaman')],['Blood Pact',isC('Warlock')],['Vampiric Embrace',isS('Priest','Shadow')]];
 
-let slots=Array(20).fill(null), hist=[], brush=null;
+let size=20, slots=Array(40).fill(null), hist=[], brush=null;
+const live=()=>slots.slice(0,size);
 const $=id=>document.getElementById(id);
 const icon=(name,c,label)=>`<img class="ico" alt="" src="${IMG}${name}.jpg" data-c="${c}" data-l="${label}" loading="lazy">`;
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&t.classList.contains('ico')){const d=document.createElement('span');d.className='ico';d.style.background=t.dataset.c;d.textContent=t.dataset.l;t.replaceWith(d)}},true);
 
-function save(){try{localStorage.setItem('fvRaid',JSON.stringify(slots))}catch(e){}}
-function push(){hist.push(JSON.stringify(slots));if(hist.length>50)hist.shift()}
-function encode(){return btoa(unescape(encodeURIComponent(JSON.stringify(slots.map(s=>s?[s.s,s.n||'']:0)))))}
-function decode(h){try{const a=JSON.parse(decodeURIComponent(escape(atob(h))));if(Array.isArray(a)&&a.length===20)return a.map(v=>Array.isArray(v)&&S[v[0]]?{s:v[0],n:String(v[1]||'').slice(0,24)}:null)}catch(e){}return null}
-function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)}
+function save(){try{localStorage.setItem('fvRaid2',JSON.stringify({size,slots}))}catch(e){}}
+function push(){hist.push(JSON.stringify({size,slots}));if(hist.length>50)hist.shift()}
+function clean(a){const out=Array(40).fill(null);a.slice(0,40).forEach((v,i)=>{if(v&&S[v.s])out[i]={s:v.s,n:String(v.n||'').slice(0,24)}});return out}
+function encode(){return btoa(unescape(encodeURIComponent(JSON.stringify([size,live().map(s=>s?[s.s,s.n||'']:0)]))))}
+function decode(h){try{const a=JSON.parse(decodeURIComponent(escape(atob(h))));let sz=20,arr=a;if(typeof a[0]==='number'&&Array.isArray(a[1])){sz=a[0];arr=a[1]}
+ if(![10,20,40].includes(sz)||!Array.isArray(arr))return null;return {size:sz,slots:clean(arr.map(v=>Array.isArray(v)?{s:v[0],n:v[1]}:null))}}catch(e){}return null}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000)}
 
 function renderPalette(){
  $('classes').innerHTML=Object.keys(CL).map(c=>`<div class="cls"><h3 style="color:${CL[c].c}">${icon(CL[c].i,CL[c].c,c[0])}${c}</h3><div class="specs">${
   S.filter(x=>x.cls===c).map(x=>`<button class="spec" draggable="true" data-s="${x.id}" aria-pressed="${brush===x.id}" title="${c} – ${x.spec} (${x.role})">${icon(x.icon,CL[c].c,x.spec[0])}${x.spec}</button>`).join('')}</div></div>`).join('');
 }
 function renderGroups(){
- $('groups').innerHTML=[0,1,2,3].map(g=>{
+ $('groups').innerHTML=Array.from({length:size/5},(_,g)=>{
   const gs=slots.slice(g*5,g*5+5);
   return `<div class="card grp"><h2>Group ${g+1}<small>${gs.filter(Boolean).length}/5</small></h2>${gs.map((s,k)=>{
    const i=g*5+k;
@@ -193,17 +244,37 @@ function renderGroups(){
  document.querySelectorAll('[data-n]').forEach(inp=>{inp.value=slots[+inp.dataset.n].n||''});
 }
 function renderCov(){
- $('covlist').innerHTML=COV.map(([h,rows])=>`<h3>${h}</h3><ul>${rows.map(([n,d,need,f])=>{const v=f(slots);return `<li class="${v>=need?'ok':v>0?'part':''}"><span class="dot"></span><div><b>${n}</b><p>${d}</p></div><span class="n">${v}/${need}</span></li>`}).join('')}</ul>`).join('');
- const t=has(slots,x=>x.role==='Tank'),h=has(slots,x=>x.role==='Healer'),n=slots.filter(Boolean).length;
- $('counts').innerHTML=`<span class="pill">Tanks <b>${t}</b></span><span class="pill">Healers <b>${h}</b></span><span class="pill">DPS <b>${n-t-h}</b></span><span class="pill${n===20?' full':''}"><b>${n}</b>/20</span>`;
+ const sl=live();
+ $('covlist').innerHTML=COV().map(([h,rows])=>`<h3>${h}</h3><ul>${rows.map(([n,d,need,f])=>{const v=f(sl);return `<li class="${v>=need?'ok':v>0?'part':''}"><span class="dot"></span><div><b>${n}</b><p>${d}</p></div><span class="n">${v}/${need}</span></li>`}).join('')}</ul>`).join('');
+ const t=has(sl,x=>x.role==='Tank'),h=has(sl,x=>x.role==='Healer'),m=has(sl,x=>x.role==='Melee'),n=sl.filter(Boolean).length;
+ $('counts').innerHTML=`<span class="pill">Tanks <b>${t}</b></span><span class="pill">Healers <b>${h}</b></span><span class="pill">Melee <b>${m}</b></span><span class="pill">Ranged <b>${n-t-h-m}</b></span><span class="pill${n===size?' full':''}"><b>${n}</b>/${size}</span>`;
+ $('armor').innerHTML=['Cloth','Leather','Mail','Plate'].map(a=>`<span>${a} <b>${has(sl,x=>ARM[x.cls]===a)}</b></span>`).join('');
+ $('sub').textContent=`${size}-man · ${size/5} groups of 5`;
+ document.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.size===size));
 }
 function render(){renderPalette();renderGroups();renderCov();save()}
 
 function place(i,sid){push();slots[i]={s:sid,n:slots[i]&&S[slots[i].s].cls===S[sid].cls?slots[i].n:''};render()}
 function swap(a,b){if(a===b)return;push();[slots[a],slots[b]]=[slots[b],slots[a]];render()}
 
+const AL={prot:'Protection',protection:'Protection',tank:'Protection',holy:'Holy',ret:'Retribution',retri:'Retribution',retribution:'Retribution',arms:'Arms',fury:'Fury',
+ bm:'Beast Mastery',beast:'Beast Mastery',mm:'Marksmanship',marks:'Marksmanship',marksmanship:'Marksmanship',sv:'Survival',surv:'Survival',survival:'Survival',
+ assa:'Assassination',assassination:'Assassination',mut:'Assassination',combat:'Combat',sub:'Subtlety',subtlety:'Subtlety',disc:'Discipline',discipline:'Discipline',
+ shadow:'Shadow',spriest:'Shadow',ele:'Elemental',elemental:'Elemental',enh:'Enhancement',enhance:'Enhancement',enhancement:'Enhancement',resto:'Restoration',restoration:'Restoration',
+ arcane:'Arcane',fire:'Fire',frost:'Frost',affli:'Affliction',aff:'Affliction',affliction:'Affliction',demo:'Demonology',demonology:'Demonology',destro:'Destruction',destruction:'Destruction',
+ balance:'Balance',boomkin:'Balance',moonkin:'Balance',bear:'Feral (Bear)',guardian:'Feral (Bear)',feral:'Feral (Cat)',cat:'Feral (Cat)'};
+const CA={warrior:'Warrior',warr:'Warrior',paladin:'Paladin',pally:'Paladin',pal:'Paladin',hunter:'Hunter',hunt:'Hunter',rogue:'Rogue',priest:'Priest',shaman:'Shaman',sham:'Shaman',shammy:'Shaman',mage:'Mage',warlock:'Warlock',lock:'Warlock',druid:'Druid',dudu:'Druid'};
+function parseLine(line){
+ const w=line.split(/[\s,;:|\-–\/]+/).filter(Boolean);let cls=null,spec=null,name=null;
+ for(const t of w){const k=t.toLowerCase().replace(/[^a-z]/g,'');if(CA[k]&&!cls)cls=CA[k];else if(AL[k]&&!spec)spec=AL[k];else if(!name&&/^[A-Za-zÀ-ÿ']{2,}$/.test(t))name=t}
+ if(spec==='Protection'&&!cls)cls=null;
+ if(!cls&&spec){const m=S.filter(x=>x.spec===spec);if(m.length===1)cls=m[0].cls}
+ if(cls==='Druid'&&spec==='Restoration');else if(cls&&spec&&!S.some(x=>x.cls===cls&&x.spec===spec))spec=null;
+ if(!cls)return null;const x=S.find(x=>x.cls===cls&&(!spec||x.spec===spec));return x?{s:x.id,n:(name||'').slice(0,24)}:null}
+
 document.addEventListener('click',e=>{
  const sp=e.target.closest('.spec');if(sp){brush=brush===+sp.dataset.s?null:+sp.dataset.s;render();return}
+ const sz=e.target.closest('[data-size]');if(sz){const n=+sz.dataset.size;if(n!==size){if(n<size&&slots.slice(n,size).some(Boolean))toast('Players past '+n+' are kept, just hidden');size=n;render()}return}
  const x=e.target.closest('[data-x]');if(x){push();slots[+x.dataset.x]=null;render();return}
  const sl=e.target.closest('.slot');if(sl&&brush!==null&&!e.target.matches('input')){place(+sl.dataset.i,brush);return}
 });
@@ -215,13 +286,25 @@ document.addEventListener('dragover',e=>{const sl=e.target.closest('.slot');if(s
 document.addEventListener('dragleave',e=>{const sl=e.target.closest('.slot');if(sl)sl.classList.remove('over')});
 document.addEventListener('drop',e=>{const sl=e.target.closest('.slot');if(!sl)return;e.preventDefault();
  const d=e.dataTransfer.getData('text/plain'),i=+sl.dataset.i;if(d[0]==='s')place(i,+d.slice(1));else if(d[0]==='i')swap(+d.slice(1),i)});
-$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');slots=JSON.parse(hist.pop());render()};
-$('clear').onclick=()=>{if(!slots.some(Boolean))return;push();slots=Array(20).fill(null);render();toast('Cleared. Undo brings it back.')};
+$('undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');const h=JSON.parse(hist.pop());size=h.size;slots=h.slots;render()};
+$('clear').onclick=()=>{if(!live().some(Boolean))return;push();for(let i=0;i<size;i++)slots[i]=null;render();toast('Cleared. Undo brings it back.')};
 $('share').onclick=async()=>{const url=location.href.split('#')[0]+'#c'+encode();try{history.replaceState(null,'',url)}catch(e){}
  try{await navigator.clipboard.writeText(url);toast('Share link copied')}catch(e){toast('Copy the link from the address bar')}};
+const dlg=$('dlg');
+$('import').onclick=()=>{$('roster').value='';try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}$('roster').focus()};
+$('dlgNo').onclick=()=>dlg.close();
+$('dlgGo').onclick=()=>{const lines=$('roster').value.split(/\n/).map(l=>l.trim()).filter(Boolean);let added=0,bad=[];push();
+ for(const l of lines){const p=parseLine(l);if(!p){bad.push(l);continue}const i=slots.findIndex((s,k)=>k<size&&!s);if(i<0){bad.push(l);continue}slots[i]=p;added++}
+ dlg.close();render();toast(`Added ${added}`+(bad.length?` · skipped ${bad.length}: ${bad.slice(0,2).join(', ')}`:''))};
+$('shot').onclick=async()=>{if(!window.html2canvas)return toast('Image tool still loading, try again');toast('Making image…');
+ try{const c=await html2canvas(document.querySelector('main'),{backgroundColor:'#14110d',useCORS:true,scale:2});
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='raid-comp.png';document.body.appendChild(a);a.click();a.remove();toast('Image saved')})}
+ catch(e){toast('Could not make the image here')}};
 
-const h=location.hash.slice(1);let fromHash=h[0]==='c'?decode(h.slice(1)):null;
-if(fromHash)slots=fromHash;else{try{const s=JSON.parse(localStorage.getItem('fvRaid'));if(Array.isArray(s)&&s.length===20)slots=s.map(v=>v&&S[v.s]?{s:v.s,n:String(v.n||'').slice(0,24)}:null)}catch(e){}}
+const h=location.hash.slice(1);const fromHash=h[0]==='c'?decode(h.slice(1)):null;
+if(fromHash){size=fromHash.size;slots=fromHash.slots}
+else{try{const st=JSON.parse(localStorage.getItem('fvRaid2'));if(st&&[10,20,40].includes(st.size)){size=st.size;slots=clean(st.slots)}
+ else{const old=JSON.parse(localStorage.getItem('fvRaid'));if(Array.isArray(old))slots=clean(old)}}catch(e){}}
 render();
 }
 </script>
