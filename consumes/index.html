@@ -248,31 +248,32 @@ const BUFFCAT=k=>['Elixir','Juju','Drink'].includes(REP.cats[k])&&!/Minor Force|
 function checkFight(p,bid){
   const on=p.fights[bid]; if(!on) return null;
   const spec=MODE==='meta'?specFor(p,bid):p.specX, keys=Object.keys(on), miss=[], hit=[]; let score=0;
-  const V=(slot,w,ok)=>{ (ok?hit:miss).push({slot,vital:true}); if(ok) score+=w; };
+  const parts={};
+  const V=(slot,w,ok)=>{ (ok?hit:miss).push({slot,vital:true}); if(ok) score+=w; parts[slot==='Potion / rune / bomb'?'Potion':slot==='Weapon oil'?'Oil':slot]=ok?w:0; };
   const list=MODE==='meta'?checklistFor(p,spec):null;
   const noFlask=MODE==='meta'&&list.length&&!list.some(c=>c.slot==='Flask'); // top players of this spec don't flask
   V('Flask',25,noFlask||keys.some(k=>/^Flask of /.test(k)));
   if(p.role==='Healer'){ // healers: a mana potion or Dark/Demonic Rune is the expected throughput consumable; anything else is half credit
     const mana=keys.some(k=>/Mana Potion|Dark Rune|Demonic Rune|Rejuvenation Potion/.test(k));
     const other=keys.some(k=>['Potion','Engineering'].includes(REP.cats[k]));
-    if(mana){ hit.push({slot:'Mana potion / rune',vital:true}); score+=25; }
-    else { miss.push({slot:'Mana potion / rune',vital:true}); if(other) score+=12; }
+    if(mana){ hit.push({slot:'Mana potion / rune',vital:true}); score+=25; parts.Potion=25; }
+    else { miss.push({slot:'Mana potion / rune',vital:true}); parts.Potion=other?12:0; if(other) score+=12; }
   } else V('Potion / rune / bomb',25,keys.some(k=>['Potion','Engineering'].includes(REP.cats[k])));
   V('Food',10,!!on['Well Fed']);
   V('Weapon oil',10,p.cls==='Hunter'||keys.some(k=>REP.cats[k]==='Weapon'));
   if(MODE==='meta'){
     const up=new Set(keys.map(slotOf).filter(Boolean));
     const bl=list.filter(c=>!['Flask','Food','Combat potion','Weapon'].includes(c.slot));
-    bl.forEach(c=>(up.has(c.slot)?hit:miss).push(c)); score+=bl.length?30*bl.filter(c=>up.has(c.slot)).length/bl.length:30;
+    bl.forEach(c=>(up.has(c.slot)?hit:miss).push(c)); parts.Buffs=bl.length?30*bl.filter(c=>up.has(c.slot)).length/bl.length:30; score+=parts.Buffs; parts.bTxt=bl.filter(c=>up.has(c.slot)).length+'/'+bl.length;
   } else {
     const tgt=on.__tank||p.role==='Tank'?5:({Physical:3,Caster:3,Healer:2}[p.role]||3);
-    const up=keys.filter(BUFFCAT); score+=30*Math.min(1,up.length/tgt);
+    const up=keys.filter(BUFFCAT); parts.Buffs=30*Math.min(1,up.length/tgt); score+=parts.Buffs; parts.bTxt=Math.min(up.length,tgt)+'/'+tgt;
     const ownMiss=p.cl.filter(c=>BUFFCAT(c.item)&&!on[c.item]); ownMiss.forEach(c=>miss.push(c));
     if(up.length<tgt&&!ownMiss.length) miss.push({slot:`Only ${up.length} of ${tgt} elixir/juju buffs`});
     else if(up.length>=tgt) ownMiss.length=0;
   }
   score=Math.round(score);
-  return {on,miss,hit,spec,score,L:LET(score)};
+  return {on,miss,hit,spec,score,L:LET(score),parts};
 }
 // overall grade = average of that player's boss pulls
 function gradeAll(p){
@@ -421,8 +422,7 @@ function drawView(){
       ${MODE==='meta'?[...new Set(rows.map(x=>x.c.spec).concat(rows.length?[]:[p.specX]))].map(sp=>{ const cl=checklistFor(p,sp); return `<div style="margin-top:10px;font-weight:600">What top ${esc(sp)} ${esc(p.cls)}s have up${new Set(rows.map(x=>x.c.spec)).size>1?` <span class="who">(${rows.filter(x=>x.c.spec===sp).length} pulls as ${esc(sp)})</span>`:''}:</div>
       <div class="checklist">${cl.length?cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players</span></div></div>`).join(''):'<span class="who">No top-player data for this spec yet.</span>'}</div>`; }).join(''):`<div style="margin-top:10px;font-weight:600">What ${esc(p.name)} usually keeps up:</div>
       <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${c.own?`up on ${c.cnt}/${c.n} boss pulls`:`${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players`}</span></div></div>`).join(''):`<span class="who">No buffs kept up on most pulls.</span>`}</div>`}</div></div>
-      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><span class="cell ${LCLS[c.L]}" style="display:inline-grid;width:34px;margin-right:8px;vertical-align:middle">${c.L}</span><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}${MODE==='meta'&&c.spec!==p.specX||c.spec&&p.fights[b.id].__tank?' · <b style="color:var(--text)">'+(p.fights[b.id].__tank?'tanking':'as '+esc(c.spec))+'</b>':''}</div></td>
-        <td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join(''):'<tr><td colspan="3" class="who">Not in these fights.</td></tr>'}</tbody></table></div>`;
+      ${playerDetail(p,rows)}`;
     const ss=document.getElementById('specSel'); if(ss) ss.onchange=()=>{ try{localStorage.setItem(ovKey(p),ss.value)}catch(e){} const keep=[document.getElementById('selRaid').value,document.getElementById('selFight').value,p.name]; render();
       const sR=document.getElementById('selRaid'); sR.value=keep[0]; sR.onchange(); document.getElementById('selFight').value=keep[1]; document.getElementById('selPlayer').value=keep[2]; drawView(); };
     return;
@@ -460,6 +460,39 @@ function drawView(){
   v.innerHTML=h+'</tbody></table></div>';
 }
 // raids run by more than one group (e.g. two Barrow Deeps 10-mans): grade everyone on that raid's pulls only, group vs group
+// detailed player breakdown: points by category, what they used, and a per-pull table
+function playerDetail(p,rows){
+  if(!rows.length) return '<div class="who" style="margin-top:12px">Not in these fights.</div>';
+  const healer=p.role==='Healer';
+  const CATS=[['Flask',25,'Flask'],['Potion',25,healer?'Mana potion / rune':'Potion / rune / bomb'],['Buffs',30,'Elixirs / juju / drinks'],['Food',10,'Food'],['Oil',10,'Weapon oil / stone']];
+  const n=rows.length;
+  const sum=CATS.map(([k,w,label])=>{ const got=rows.reduce((a,x)=>a+(x.c.parts[k]||0),0)/n; const full=rows.filter(x=>(x.c.parts[k]||0)>=w-0.01).length; return {k,w,label,got,lost:w-got,full}; });
+  const lostTot=sum.reduce((a,x)=>a+x.lost,0);
+  const bar=x=>`<div style="display:grid;grid-template-columns:170px 1fr 150px;gap:10px;align-items:center;margin:5px 0"><div><b>${esc(x.label)}</b><div class="who">${x.w} pts per pull</div></div>
+    <div class="bar" style="height:10px"><div style="width:${x.got/x.w*100}%;background:${x.got/x.w>=0.85?'var(--ok)':x.got/x.w>=0.55?'var(--warn)':'var(--bad)'}"></div></div>
+    <div class="who" style="text-align:right">${x.full}/${n} pulls${x.lost>=0.5?` · <b style="color:var(--bad)">−${x.lost.toFixed(1)}</b>`:' · <b style="color:var(--ok)">full</b>'}</div></div>`;
+  // what they used, by category
+  const it=Object.entries(p.items||{}).map(([k,q])=>{ const v=(PRICES.prices||{})[k]; return {k,q,cat:REP.cats[k]||'Other',t:v?v*q:(v===null?null:undefined)}; });
+  const byCat={}; it.forEach(x=>(byCat[x.cat]=byCat[x.cat]||[]).push(x));
+  const used=Object.keys(CATNAME).filter(c=>byCat[c]).map(c=>`<div style="margin:6px 0"><div class="who" style="margin-bottom:3px">${CATNAME[c]}</div>${byCat[c].sort((a,b)=>(b.t||0)-(a.t||0)).map(x=>`<span class="chip plain">${icon(x.k)}${x.q}× ${esc(x.k)} <span class="who">${x.t?money(x.t):money(x.t)}</span></span>`).join('')}</div>`).join('');
+  const goldTot=it.reduce((a,x)=>a+(x.t||0),0);
+  // per pull table
+  const nm=k=>k.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,'').replace(/^Flask of (the )?/,'');
+  const yes=(t,title)=>`<span class="chip ok" style="padding:1px 7px" title="${esc(title||t)}">${esc(t)}</span>`, no=t=>`<span class="chip miss" style="padding:1px 7px">${esc(t||'✗')}</span>`;
+  const tr=rows.map(({b,c})=>{ const keys=Object.keys(c.on);
+    const fl=keys.find(k=>/^Flask of /.test(k)); const pots=keys.filter(k=>['Potion','Engineering'].includes(REP.cats[k])); const oil=keys.filter(k=>REP.cats[k]==='Weapon');
+    const buffs=keys.filter(BUFFCAT);
+    const pt=c.parts;
+    return `<tr><td style="white-space:nowrap"><span class="cell ${LCLS[c.L]}" style="display:inline-grid;width:34px;margin-right:8px;vertical-align:middle">${c.L}</span><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)} · ${c.score}/100${c.on.__tank?' · tanking':''}</div></td>
+      <td>${fl?yes(nm(fl),fl):pt.Flask?'<span class="who">not used by top players</span>':no('no flask')}</td>
+      <td>${pots.length?pots.map(k=>yes(nm(k),k)).join(' ')+(healer&&pt.Potion<25?' '+no('no mana pot/rune'):''):no(healer?'no mana pot/rune':'none used')}</td>
+      <td><b>${esc(pt.bTxt||'')}</b> <span class="who">${buffs.map(nm).join(', ')}</span>${c.miss.filter(m=>!m.vital).length?'<div>'+c.miss.filter(m=>!m.vital).map(m=>no(m.own?nm(m.item):m.slot)).join(' ')+'</div>':''}</td>
+      <td>${pt.Food?yes('✓','Well Fed'):no()}</td>
+      <td>${p.cls==='Hunter'&&!oil.length?'<span class="who">n/a</span>':oil.length?yes(nm(oil[0]),oil.join(', ')):no()}</td></tr>`; }).join('');
+  return `<div class="panel" style="margin-top:14px;padding:12px 14px"><div style="font-weight:700;margin-bottom:4px">Where the points went <span class="who">· average ${Math.round(100-lostTot)}/100 per pull, ${lostTot.toFixed(1)} lost on average</span></div>${sum.map(bar).join('')}</div>
+    <div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Used in these logs <span class="who">· ${money(goldTot)}</span></div>${used||'<span class="who">Nothing found.</span>'}</div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Fight</th><th>Flask</th><th>${healer?'Mana potion / rune':'Potion / rune / bomb'}</th><th>Elixirs / juju / drinks</th><th>Food</th><th>Oil</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+}
 function renderCompare(){
   const box=document.getElementById('cmpBox'); const raids={};
   GROUPS.forEach(g=>(raids[g.raid]=raids[g.raid]||[]).push(g));
