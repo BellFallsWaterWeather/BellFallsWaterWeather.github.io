@@ -1,0 +1,11 @@
+name: wcl-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -o /tmp/a -w "fights %{http_code} %{size_download}\n" -A "Mozilla/5.0" "https://forever.warcraftlogs.com/reports/fights-and-participants/r7TQbfyLhkaq6CAj/0?lang=en&"
+          head -c 200 /tmp/a; echo
+          curl -s -o /tmp/b -w "casts %{http_code} %{size_download}\n" -A "Mozilla/5.0" "https://forever.warcraftlogs.com/reports/table/casts/r7TQbfyLhkaq6CAj/0/0/99999999/ability/0/1/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1"
+          head -c 200 /tmp/b; echo
