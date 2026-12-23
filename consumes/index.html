@@ -95,7 +95,8 @@ details.gold[open]>summary:before{content:'▾ '}
       <button id="go">Audit log</button>
     </div>
     <div class="msg" id="msg"></div>
-    <div class="who" style="margin-top:8px">First time only: drag this to your bookmarks bar → <a class="btn bm" id="bmk" href="#" style="padding:6px 12px;font-size:13px">Consume Audit</a></div>
+    <div class="who" style="margin-top:8px">On any Warcraft Logs report, click your <b>Consume Audit</b> bookmark — the audit opens here when it's done. Don't have it yet? Drag this to your bookmarks bar → <a class="btn bm" id="bmk" href="#" style="padding:6px 12px;font-size:13px">Consume Audit</a></div>
+    <div id="prevBox"></div>
   </div>
 
   <div id="report" class="hide">
@@ -175,9 +176,8 @@ let QUEUE=[], SESSION=null; // links still to scan this visit; audit built this 
 function codesFrom(s){ return [...new Set([...String(s).matchAll(/reports\/([A-Za-z0-9]{8,})/g)].map(m=>m[1]).concat(/^[A-Za-z0-9]{12,}$/.test(String(s).trim())?[String(s).trim()]:[]))]; }
 function openNext(){
   const code=QUEUE[0]; if(!code) return;
-  const w=window.open('https://forever.warcraftlogs.com/reports/'+code,'_blank');
-  say(w?(QUEUE.length>1?`Log 1 of ${QUEUE.length}: `:'')+'in the Warcraft Logs tab that just opened, click your Consume Audit bookmark. The results will appear here by themselves.'
-       :'Your browser blocked the new tab — allow pop-ups for this site and press Audit log again.');
+  say('Opening the log — click your <b>Consume Audit</b> bookmark there.');
+  location.href='https://forever.warcraftlogs.com/reports/'+code;
 }
 document.getElementById('go').onclick=async()=>{
   const codes=codesFrom(document.getElementById('link').value);
@@ -344,6 +344,16 @@ function groupNames(g){ const ids=new Set(g.bosses.map(b=>b.id)); const ps=P.fil
 
 // ---------- boot ----------
 async function boot(){
+  if((window.name||'').startsWith('cau:')){ let got=null; try{ got=JSON.parse(window.name.slice(4)); }catch(e){} window.name='';
+    if(got){ try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){} try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
+      let prev=null; try{ prev=JSON.parse(localStorage.getItem('cauLast')||'null'); }catch(e){}
+      try{ localStorage.setItem('cauLast',JSON.stringify({...got,_at:Date.now()})); }catch(e){}
+      REP=got; history.replaceState(null,'',location.pathname); render(); say('Done — '+REP.players.length+' players.');
+      if(prev&&prev.code!==got.code&&!(prev.merged||[]).includes(got.code)&&Date.now()-(prev._at||0)<12*3600e3){
+        const pb=document.getElementById('prevBox'); pb.innerHTML=`<div class="msg" style="margin-top:10px">Is this the other group from the same night? <a class="btn" href="#" id="comb" style="padding:5px 12px;font-size:13px">Combine with “${esc(prev.title||prev.code)}”</a></div>`;
+        document.getElementById('comb').onclick=e=>{ e.preventDefault(); REP=mergeReps(prev,got).rep; try{ localStorage.setItem('cauLast',JSON.stringify({...REP,_at:Date.now()})); }catch(x){} pb.innerHTML=''; render(); say('Combined — '+REP.players.length+' players.'); };
+      }
+      return; } }
   try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
   try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
   const h=location.hash.match(/#([dm])=(.+)$/); const q=new URLSearchParams(location.search).get('r');

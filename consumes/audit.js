@@ -183,9 +183,8 @@
       try { const j = await tf(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
     // opened from the audit page? hand the result straight back and close this tab
-    if (window.opener) {
-      try { window.opener.postMessage({ type: 'cau-report', rep }, 'https://bellfallswaterweather.github.io'); say('Done — sent to the audit page. Closing this tab…'); setTimeout(() => window.close(), 1200); return; } catch (e) {}
-    }
+    // done: turn this tab into the audit page (the report rides along in window.name, which survives the page change)
+    try { window.name = 'cau:' + JSON.stringify(rep); say('Done — opening the audit…'); location.href = SITE + '#bookmark'; return; } catch (e) {}
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
     const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
     const btn = 'display:inline-block;margin:10px 8px 0 0;padding:8px 14px;border-radius:8px;font-weight:700;text-decoration:none;';
