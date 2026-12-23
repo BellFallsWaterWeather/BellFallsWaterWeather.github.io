@@ -67,28 +67,40 @@
         const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1]; if (!M[id]) continue;
         const [name, cat] = M[id]; const it = add(name, cat); ico(r, name);
         const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [S + l / 100 * (E - S), S + (l + w) / 100 * (E - S)]; });
-        let est = 1;
         if (BUFF.has(cat) && pcs.length && pf.length) {
-          const len = (SPECIAL[name] ?? LEN[cat]) * 60000;
           const on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
           onMap[name] = on.map(b => b ? 1 : 0).join('');
           up[name] = Math.max(up[name] || 0, Math.round(on.filter(Boolean).length / pf.length * 100) / 100);
-          let n = 0, s0 = null, e0 = null;
-          for (let i = 0; i < pf.length; i++) {
-            if (on[i]) { if (s0 === null) s0 = pf[i].s; e0 = pf[i].e; }
-            else if (s0 !== null) { n += Math.max(1, Math.ceil((e0 - s0) / len)); s0 = null; }
-          }
-          if (s0 !== null) n += Math.max(1, Math.ceil((e0 - s0) / len));
-          est = Math.max(1, n);
-        }
-        it.est = Math.max(it.est, est);
+          if (on.some(Boolean)) it.buff = { cat, on, pf }; else it.est = Math.max(it.est, 1);
+        } else it.est = Math.max(it.est, 1);
       }
-      const fin = {}; for (const [k, x] of Object.entries(items)) fin[k] = Math.max(x.casts, x.est, 1);
-      if (Object.keys(fin).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, items: fin, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap };
+      if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, S: g.S };
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
     let done = 0; const queue = jobs.slice();
     await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+    // buffs: count applications across the whole log so one flask that lasts from one raid into the next is counted once
+    for (const pl of Object.values(byP)) {
+      const segList = Object.entries(pl.segs).sort((x, y) => x[1].S - y[1].S);
+      const names = new Set(); segList.forEach(([, g]) => Object.entries(g.raw).forEach(([n, x]) => { if (x.buff) names.add(n); }));
+      for (const n of names) {
+        const pts = []; let len = 0;
+        for (const [k, g] of segList) { const x = g.raw[n]; if (!x || !x.buff) { pts.push(null); continue; } len = (SPECIAL[n] ?? LEN[x.buff.cat]) * 60000;
+          x.buff.pf.forEach((f, i) => pts.push({ k, s: f.s, e: f.e, on: x.buff.on[i] })); }
+        // a null marks a raid where the buff never showed; that breaks the run
+        let runStart = null, runSeg = null, nextAt = 0;
+        const bump = (k) => { pl.segs[k].raw[n].est = (pl.segs[k].raw[n].est || 0) + 1; };
+        for (const q of pts) {
+          if (!q || !q.on) { runStart = null; continue; }
+          if (runStart === null) { runStart = q.s; nextAt = q.s + len; bump(q.k); }
+          while (q.e > nextAt + 60000) { bump(q.k); nextAt += len; }
+        }
+      }
+      for (const [, g] of segList) {
+        const fin = {}; for (const [n, x] of Object.entries(g.raw)) { const v = Math.max(x.casts, x.est || 0); if (v > 0) fin[n] = v; }
+        g.items = fin; delete g.raw; delete g.S;
+      }
+    }
     const out = Object.values(byP).filter(p => Object.keys(p.segs).length).sort((a, b) => a.name.localeCompare(b.name));
     const title = document.title.replace(/\s*\|.*$/, '').replace(/^.*Report:\s*/, '').trim();
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
