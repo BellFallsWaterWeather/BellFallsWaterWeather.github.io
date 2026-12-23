@@ -71,6 +71,7 @@ tbody tr:hover{background:#1a1e27}
 .mx{border-collapse:separate;border-spacing:3px}
 .mx th{font-size:11px;text-transform:none;letter-spacing:0;color:var(--mut);padding:2px;vertical-align:bottom;height:120px;cursor:default}
 .mx th div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;margin:0 auto}
+.mx tr.rh th{height:auto}
 .mx th.raid{height:auto;text-align:center;color:var(--text);font-size:12px;border-bottom:1px solid var(--line)}
 .mx td{padding:0;border:0}
 .mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
@@ -220,7 +221,9 @@ function renderMatrix(){
   const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
   ps.sort((a,b)=>(roleOrder[roleOf(a)]-roleOrder[roleOf(b)])||a.name.localeCompare(b.name));
   const miss=(p,k)=>{ const on=p.fights[k]; if(!on) return null; return kitOf(p).filter(n=>!on[n]); };
-  let h='<thead><tr><th></th>'+groups.map(g=>`<th class="raid" colspan="${g.n}">${esc(g.raid)}</th>`).join('')+'<th></th></tr><tr><th></th>'+B.map(([k,b])=>`<th title="${esc(b.name)}${b.kill?'':' (wipe)'}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
+  const seen={}; groups.forEach(g=>{ seen[g.raid]=(seen[g.raid]||0)+1; g.idx=seen[g.raid]; });
+  const label=g=>esc(g.raid)+(seen[g.raid]>1?` · group ${g.idx}`:'');
+  let h='<thead><tr class="rh"><th></th>'+groups.map(g=>`<th class="raid" colspan="${g.n}">${label(g)}</th>`).join('')+'<th></th></tr><tr><th></th>'+B.map(([k,b])=>`<th title="${esc(b.name)}${b.kill?'':' (wipe)'}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
   for(const p of ps){ let tot=0;
     h+=`<tr><td class="nm" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</td>`+B.map(([k,b])=>{ const m=miss(p,k); if(m===null) return '<td><div class="cell cx" style="border:1px dashed #262b35"></div></td>'; tot+=m.length;
       const c=m.length===0?'c0':m.length===1?'c1':'c2'; const sel=SEL&&SEL[0]===p.name&&SEL[1]===k?' sel':'';
