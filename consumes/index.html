@@ -390,7 +390,7 @@ function render(){
   const sR=document.getElementById('selRaid'), sF=document.getElementById('selFight'), sP=document.getElementById('selPlayer');
   sR.innerHTML='<option value="">All raids</option>'+GROUPS.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('');
   const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
-  sP.innerHTML='<option value="">Everyone</option>'+[...P].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.specX||p.cls)} ${esc(p.cls)})</option>`).join('');
+  sP.innerHTML='<option value="">Everyone</option>'+[...P].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.name)}">${p.gr.L.padEnd(2,'\u2007')} ${String(p.gr.score).padStart(3,'\u2007')}  ·  ${esc(p.name)} (${esc(p.specX||p.cls)} ${esc(p.cls)})</option>`).join('');
   const fillFights=()=>{ const gi=sR.value; const list=gi===''?BOSSES:GROUPS[gi].bosses;
     sF.innerHTML='<option value="">All fights</option>'+list.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}${b.kill?'':' (wipe)'}${gi===''?' · '+esc(b.g.short):''}</option>`).join(''); };
   sR.onchange=()=>{ fillFights(); drawView(); }; sF.onchange=drawView; sP.onchange=drawView;
