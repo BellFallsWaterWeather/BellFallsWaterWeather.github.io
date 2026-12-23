@@ -12,6 +12,15 @@ const SITE = 'https://bellfallswaterweather.github.io/consumes/';
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Consume Audit').addItem('Audit log', 'auditLog').addToUi();
 }
+// paste a link in B3 and the audit starts by itself
+function onLinkEdit(e) {
+  try { const r = e.range; if (r.getSheet().getName() === 'Audit' && r.getA1Notation() === 'B3' && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog(); } catch (x) {}
+}
+// run this once (choose "setup" and press Run): turns on the automatic start, then audits the link that's there
+function setup() {
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'onLinkEdit')) ScriptApp.newTrigger('onLinkEdit').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  auditLog();
+}
 
 // ---------- Warcraft Logs ----------
 let TOK = null;
@@ -289,6 +298,7 @@ function enchMissing(p) {
 function auditLog() {
   const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Audit') || ss.getSheets()[0];
   const status = t => { sh.getRange('B5').setValue(t); SpreadsheetApp.flush(); };
+  status('Starting…');
   const text = String(sh.getRange('B3').getValue() || '');
   const codes = [...new Set((text.match(/reports\/([A-Za-z0-9]{8,})/g) || []).map(x => x.split('/')[1]))];
   if (!codes.length) { status('Paste a Warcraft Logs link in B3 first.'); return; }
