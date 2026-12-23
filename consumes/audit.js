@@ -78,6 +78,14 @@
         let on = null;
         if (pcs.length && pf.length) {
           on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
+          if (BUFF.has(cat)) { // WCL often drops a buff drunk mid-log after that fight; carry it for its full duration (it lasts through death)
+            const dur = (SPECIAL[name] ?? LEN[cat]) * 60000;
+            for (const [s0] of pcs.slice().sort((a, b) => a[0] - b[0])) {
+              let pi = -1; pf.forEach((f, i) => { if (f.s < s0 - 3000) pi = i; });
+              if (pi >= 0 && on[pi]) continue; // already up on their previous boss pull: carried in, not newly drunk
+              pf.forEach((f, i) => { if (f.s >= s0 - 3000 && f.s <= s0 + dur) on[i] = true; });
+            }
+          }
           const prev = onMap[name]; const str = on.map(b => b ? 1 : 0).join('');
           onMap[name] = prev ? [...str].map((c, i) => (c === '1' || prev[i] === '1') ? '1' : '0').join('') : str;
           up[name] = Math.max(up[name] || 0, Math.round(on.filter(Boolean).length / pf.length * 100) / 100);
