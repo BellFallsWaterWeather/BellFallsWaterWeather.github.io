@@ -29,6 +29,7 @@
   const LEN = { Flask:120, Elixir:60, Juju:30, Drink:30 };
   const SPECIAL = { 'Rumsey Rum Black Label':15, "Kreeg's Stout Beatdown":15, 'Gordok Green Grog':15, 'Juju Might':10, 'Juju Ember':10, 'Juju Chill':10, 'Juju Escape':10, 'Juju Flurry':0.4, 'Noggenfogger Elixir':10, 'Elixir of Minor Force':30 };
   const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
+  const TANK = { 25780: 1, 71: 1, 9634: 1, 5487: 1 };
 
   const INST = z => /Hyjal|Rootspire|Undergrove|Pinnacle of the Dream/.test(z || '') ? 'Hyjal Summit' : (z || '');
   try {
@@ -65,7 +66,13 @@
       const ad = new DOMParser().parseFromString(at, 'text/html');
       for (const r of ad.querySelectorAll('table[id^="main-table-"] tbody > tr')) {
         const a = r.querySelector('[onload*="setAbilityFilter("]'); if (!a) continue;
-        const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1]; if (!M[id]) continue;
+        const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1];
+        if (TANK[id] && pf.length) { // Righteous Fury / Defensive Stance / Bear Form: was this player tanking that pull?
+          const tp = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [S + l / 100 * (E - S), S + (l + w) / 100 * (E - S)]; });
+          const str = pf.map(f => tp.some(([s, e]) => e > f.s + 500 && s < f.e - 500) ? '1' : '0').join('');
+          const prev = onMap.__tank; onMap.__tank = prev ? [...str].map((c, i) => (c === '1' || prev[i] === '1') ? '1' : '0').join('') : str; continue;
+        }
+        if (!M[id]) continue;
         const [name, cat] = M[id]; const it = add(name, cat); ico(r, name);
         const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [S + l / 100 * (E - S), S + (l + w) / 100 * (E - S)]; });
         let on = null;

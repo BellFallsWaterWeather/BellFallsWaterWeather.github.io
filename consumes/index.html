@@ -202,13 +202,25 @@ function roleOf(p){
   if(h('Greater Arcane Elixir')||h('Flask of Supreme Power')) return 'Caster';
   return 'Physical';
 }
+const TANKSPEC={Paladin:'Protection',Warrior:'Protection',Druid:'Guardian'}, DPSSPEC={Paladin:'Retribution',Warrior:'Fury',Druid:'Feral'};
+const SPECS={Paladin:['Protection','Holy','Retribution'],Warrior:['Protection','Fury','Arms'],Druid:['Guardian','Feral','Balance','Restoration'],Shaman:['Restoration','Elemental','Enhancement'],Priest:['Holy','Discipline','Shadow'],Mage:['Fire','Frost','Arcane'],Warlock:['Affliction','Destruction','Demonology'],Rogue:['Subtlety','Combat','Assassination'],Hunter:['Marksmanship','BeastMastery','Survival']};
+const ovKey=p=>'cauSpec:'+(REP.code)+':'+p.name;
 function specOf(p){
+  try{ const o=localStorage.getItem(ovKey(p)); if(o) return o; }catch(e){}
   if(p.spec) return p.spec;
   const r=roleOf(p), c=p.cls, has=n=>p.items[n]!=null;
   const m={Tank:{Paladin:'Protection',Warrior:'Protection',Druid:'Guardian'},Healer:{Paladin:'Holy',Priest:'Holy',Druid:'Restoration',Shaman:'Restoration'},
     Caster:{Druid:'Balance',Shaman:'Elemental',Priest:'Shadow',Mage:'Fire',Warlock:'Affliction'},Physical:{Warrior:'Fury',Druid:'Feral',Shaman:'Enhancement',Rogue:'Subtlety',Hunter:'Marksmanship',Paladin:'Retribution'}};
   return (m[r]||{})[c]||'';
 }
+// which spec a player was on a given pull: tanking (Righteous Fury / Defensive Stance / Bear Form up) uses the tank checklist
+function specFor(p,bid){
+  const on=p.fights[bid]||{}; const ts=TANKSPEC[p.cls];
+  if(!REP.tankData||!ts) return p.specX;
+  if(on.__tank) return ts;
+  return p.specX===ts?(DPSSPEC[p.cls]||p.specX):p.specX;
+}
+function checklistFor(p,spec){ p._cl=p._cl||{}; if(!p._cl[spec]) p._cl[spec]=checklist({...p,specX:spec}); return p._cl[spec]; }
 function checklist(p){
   const b=BENCH.specs[p.cls+'-'+p.specX]; if(!b) return [];
   const bySlot={};
@@ -223,16 +235,17 @@ function checklist(p){
 function ownList(p){
   const fs=Object.values(p.fights); const n=Math.max(1,fs.length); const cnt={};
   fs.forEach(on=>Object.keys(on).forEach(k=>cnt[k]=(cnt[k]||0)+1));
-  return Object.entries(cnt).filter(([k,c])=>['Flask','Elixir','Juju','Drink','Food'].includes(REP.cats[k]||(k==='Well Fed'?'Food':''))&&!/Minor Force|Demonslaying/.test(k)&&c/n>=0.5)
+  return Object.entries(cnt).filter(([k,c])=>k!=='__tank'&&['Flask','Elixir','Juju','Drink','Food'].includes(REP.cats[k]||(k==='Well Fed'?'Food':''))&&!/Minor Force|Demonslaying/.test(k)&&c/n>=0.5)
     .map(([k,c])=>({slot:k.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''),item:k,top:k,alts:[k],cnt:c,n:fs.length,own:true}))
     .sort((a,b)=>SLOTORDER.indexOf(slotOf(a.item))-SLOTORDER.indexOf(slotOf(b.item)));
 }
 function checkFight(p,bid){
   const on=p.fights[bid]; if(!on) return null;
   if(MODE==='std'){ const miss=p.cl.filter(c=>!on[c.item]), hit=p.cl.filter(c=>on[c.item]); return {on,miss,hit}; }
+  const spec=specFor(p,bid), list=checklistFor(p,spec);
   const upSlots=new Set(Object.keys(on).map(slotOf).filter(Boolean));
-  const miss=p.cl.filter(c=>!upSlots.has(c.slot)), hit=p.cl.filter(c=>upSlots.has(c.slot));
-  return {on,miss,hit};
+  const miss=list.filter(c=>!upSlots.has(c.slot)), hit=list.filter(c=>upSlots.has(c.slot));
+  return {on,miss,hit,spec};
 }
 // Normal grade (the original rules): flask uptime 30, own buffs kept up 30, pots & sappers per boss 25, weapon oil/stone 7, extras 8
 function gradeStd(p){
@@ -257,7 +270,7 @@ function gradeStd(p){
 }
 function grade(p){
   const fights=Object.keys(p.fights); let tot=0,n=0; const missCount={};
-  for(const bid of fights){ const c=checkFight(p,bid); if(!c||!p.cl.length) continue; tot+=c.hit.length/p.cl.length; n++; c.miss.forEach(m=>missCount[m.slot]=(missCount[m.slot]||0)+1); }
+  for(const bid of fights){ const c=checkFight(p,bid); if(!c) continue; const L=c.hit.length+c.miss.length; if(!L) continue; tot+=c.hit.length/L; n++; c.miss.forEach(m=>missCount[m.slot]=(missCount[m.slot]||0)+1); }
   const match=n?tot/n:0;
   const pots=Object.keys(p.items).filter(k=>(REP.cats[k]==='Potion'&&!/Protection Potion|Magic Resistance/.test(k))||/Goblin Sapper Charge|The Big One/.test(k)).reduce((s,k)=>s+p.items[k],0);
   const perBoss=pots/Math.max(1,p.bosses||0);
@@ -310,6 +323,7 @@ function mergeReps(a,b){
 // ---------- render ----------
 function render(){
   document.getElementById('report').classList.remove('hide');
+  REP.tankData=REP.players.some(p=>Object.values(p.segs||{}).some(g=>g.on&&'__tank' in g.on));
   P=REP.players.map(flat).map(p=>{ const q={...p}; q.specX=specOf(q); q.role=roleOf(q); q.cl=MODE==='meta'?checklist(q):ownList(q); q.gr=MODE==='meta'?grade(q):gradeStd(q); return q; });
   document.querySelectorAll('#modeT button').forEach(b=>{ b.classList.toggle('on',b.dataset.m===MODE); b.onclick=()=>{ MODE=b.dataset.m; try{localStorage.setItem('cauMode',MODE)}catch(e){}
     const keep=[document.getElementById('selRaid').value,document.getElementById('selFight').value,document.getElementById('selPlayer').value]; render();
@@ -353,7 +367,7 @@ function pickPlayer(name,fight){ const sP=document.getElementById('selPlayer'); 
   drawView(); document.querySelector('.pickers').scrollIntoView({behavior:'smooth'}); }
 const pn=p=>`<span class="pname" style="color:${CLS[p.cls]||'#fff'}" onclick="pickPlayer(${esc(JSON.stringify(p.name))})">${esc(p.name)}</span>`;
 const missChips=list=>list.map(m=>m.own?`<span class="chip miss">${icon(m.item)}${esc(m.item)}</span>`:`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
-const upChips=on=>Object.keys(on).sort((a,b)=>SLOTORDER.indexOf(slotOf(a))-SLOTORDER.indexOf(slotOf(b))).map(n=>`<span class="chip ok" title="${esc(n)}">${icon(n)}${esc(n.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''))}</span>`).join('');
+const upChips=on=>Object.keys(on).filter(k=>k!=='__tank').sort((a,b)=>SLOTORDER.indexOf(slotOf(a))-SLOTORDER.indexOf(slotOf(b))).map(n=>`<span class="chip ok" title="${esc(n)}">${icon(n)}${esc(n.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''))}</span>`).join('');
 
 function drawView(){
   const gi=document.getElementById('selRaid').value, fid=document.getElementById('selFight').value, pnm=document.getElementById('selPlayer').value;
@@ -364,16 +378,21 @@ function drawView(){
     const rows=bosses.map(b=>({b,c:checkFight(p,b.id)})).filter(x=>x.c);
     v.innerHTML=`<div class="pcard"><div><div class="big">${g.L}</div><div class="who" style="text-align:center">${g.score}/100</div></div>
       <div><div style="font-size:20px;font-weight:800;color:${CLS[p.cls]}">${esc(p.name)}</div><div class="who">${esc(p.specX||'')} ${esc(p.cls)} · ${p.bosses} boss pulls · ${MODE==='meta'?Math.round(g.match*100)+'% of top-player checklist up':(g.flaskUp!=null?'flask up on '+Math.round(g.flaskUp*100)+'% of bosses · '+g.kept+'/'+g.tgt+' buffs kept up':'')} · ${g.perBoss.toFixed(1)} pots &amp; sappers per boss</div>
-      <div style="margin-top:10px;font-weight:600">${MODE==='meta'?`What top ${esc(p.specX||'')} ${esc(p.cls)}s have up:`:`What ${esc(p.name)} usually keeps up:`}</div>
-      <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${c.own?`up on ${c.cnt}/${c.n} boss pulls`:`${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players`}</span></div></div>`).join(''):`<span class="who">${MODE==='meta'?'No top-player data for this spec yet.':'No buffs kept up on most pulls.'}</span>`}</div></div></div>
-      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}</div></td>
+      <div class="row" style="margin-top:8px;gap:8px"><span class="who">Main spec</span><select id="specSel" style="min-width:0;padding:5px 8px;font-size:13px">${(SPECS[p.cls]||[p.specX]).map(x=>`<option${x===p.specX?' selected':''}>${esc(x)}</option>`).join('')}</select>
+        ${REP.tankData&&TANKSPEC[p.cls]?`<span class="who">${(()=>{const t=Object.keys(p.fights).filter(b=>p.fights[b].__tank).length;return t?`tanked ${t} of ${Object.keys(p.fights).length} boss pulls (judged as ${TANKSPEC[p.cls]} on those)`:'did not tank any boss pulls';})()}</span>`:''}</div>
+      ${MODE==='meta'?[...new Set(rows.map(x=>x.c.spec).concat(rows.length?[]:[p.specX]))].map(sp=>{ const cl=checklistFor(p,sp); return `<div style="margin-top:10px;font-weight:600">What top ${esc(sp)} ${esc(p.cls)}s have up${new Set(rows.map(x=>x.c.spec)).size>1?` <span class="who">(${rows.filter(x=>x.c.spec===sp).length} pulls as ${esc(sp)})</span>`:''}:</div>
+      <div class="checklist">${cl.length?cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players</span></div></div>`).join(''):'<span class="who">No top-player data for this spec yet.</span>'}</div>`; }).join(''):`<div style="margin-top:10px;font-weight:600">What ${esc(p.name)} usually keeps up:</div>
+      <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${c.own?`up on ${c.cnt}/${c.n} boss pulls`:`${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players`}</span></div></div>`).join(''):`<span class="who">No buffs kept up on most pulls.</span>`}</div>`}</div></div>
+      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}${MODE==='meta'&&c.spec!==p.specX||c.spec&&p.fights[b.id].__tank?' · <b style="color:var(--text)">'+(p.fights[b.id].__tank?'tanking':'as '+esc(c.spec))+'</b>':''}</div></td>
         <td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join(''):'<tr><td colspan="3" class="who">Not in these fights.</td></tr>'}</tbody></table></div>`;
+    const ss=document.getElementById('specSel'); if(ss) ss.onchange=()=>{ try{localStorage.setItem(ovKey(p),ss.value)}catch(e){} const keep=[document.getElementById('selRaid').value,document.getElementById('selFight').value,p.name]; render();
+      const sR=document.getElementById('selRaid'); sR.value=keep[0]; sR.onchange(); document.getElementById('selFight').value=keep[1]; document.getElementById('selPlayer').value=keep[2]; drawView(); };
     return;
   }
   if(fid){ // one fight, everyone
     const b=bosses[0]; const rows=P.map(p=>({p,c:checkFight(p,fid)})).filter(x=>x.c).sort((a,b2)=>b2.c.miss.length-a.c.miss.length||a.p.name.localeCompare(b2.p.name));
     v.innerHTML=`<div style="font-size:18px;font-weight:700">${esc(b.name)}${b.kill?'':' <span class="na">wipe</span>'} <span class="who">· ${esc(b.g.short)} · ${rows.length} players · ${rows.filter(x=>!x.c.miss.length).length} had everything up</span></div>
-      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap">${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap">${pn(p)}<div class="who">${esc(MODE==='meta'?c.spec:p.specX||'')} ${esc(p.cls)}${p.fights[fid].__tank?' · tanking':''}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
   // everyone, many fights: grid
