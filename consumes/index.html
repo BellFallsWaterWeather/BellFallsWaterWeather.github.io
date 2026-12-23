@@ -93,9 +93,9 @@ tbody tr:hover{background:#1a1e27}
     <div class="cards" id="cards" style="margin-top:16px"></div>
 
     <h2>Grades</h2>
-    <div class="rubric">Graded on boss pulls by role: flask uptime (30), elixir / juju / drink buffs kept up (30), combat potions and runes per boss (25), weapon oil or stone (7), and bombs, sappers or protection potions (8). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below.</div>
+    <div class="rubric">Graded on boss pulls by role: flask uptime (30), elixir / juju / drink buffs kept up (30), combat potions, runes and sappers per boss (25), weapon oil or stone (7, hunters exempt), and bombs, protection potions, Stoneshield or Gift of Arthas (8). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below.</div>
     <div class="panel scroll" style="padding:4px 8px">
-      <table id="tGrades"><thead><tr><th>Player</th><th>Role</th><th class="num">Grade</th><th>Flask</th><th>Buffs</th><th class="num">Pots / boss</th><th>Extras</th><th>What to fix</th></tr></thead><tbody></tbody></table>
+      <table id="tGrades"><thead><tr><th>Player</th><th>Role</th><th class="num">Grade</th><th>Flask</th><th>Buffs</th><th class="num">Pots &amp; sappers / boss</th><th>Extras</th><th>What to fix</th></tr></thead><tbody></tbody></table>
     </div>
 
     <h2>By consumable</h2>
@@ -231,7 +231,8 @@ function roleOf(p){ const k=p.cls+'-'+(p.spec||''); if(TANK.has(k)) return 'Tank
   if(CASTER.has(p.cls)||CASTER.has(k)) return 'Caster'; if(['Warrior','Rogue','Hunter'].includes(p.cls)||/Feral|Enhancement|Retribution|Arms|Fury|Combat|Assassination|Subtlety|Marksmanship|Survival|Beast/.test(p.spec||'')) return 'Physical';
   if(p.cls==='Priest') return 'Healer'; return p.spec?'Caster':'Healer'; }
 const TARGET={Tank:5,Physical:3,Caster:3,Healer:2};
-const PROT=/Protection Potion|Magic Resistance|Stoneshield|Gift of Arthas/;
+const PROT=/Protection Potion|Magic Resistance/;
+const CDBOMB=/Goblin Sapper Charge|The Big One/;
 function grade(p){
   const role=roleOf(p), up=p.up||{}, has=Object.keys(p.items);
   const u=n=> up[n]!=null?up[n]:(p.items[n]?0.5:0);
@@ -240,16 +241,16 @@ function grade(p){
   const kept=buffs.filter(n=>u(n)>=0.5); const tgt=TARGET[role];
   const buffScore=Math.min(1, buffs.reduce((s,n)=>s+Math.min(1,u(n)/0.75),0)/tgt);
   const bosses=Math.max(1,p.bosses||0);
-  const pots=has.filter(n=>REP.cats[n]==='Potion'&&!PROT.test(n)).reduce((s,n)=>s+p.items[n],0);
+  const pots=has.filter(n=>(REP.cats[n]==='Potion'&&!PROT.test(n))||CDBOMB.test(n)).reduce((s,n)=>s+p.items[n],0);
   const perBoss=pots/bosses;
-  const weapon=has.some(n=>REP.cats[n]==='Weapon');
-  const extra=has.some(n=>REP.cats[n]==='Engineering'||PROT.test(n));
+  const weapon=p.cls==='Hunter'||has.some(n=>REP.cats[n]==='Weapon');
+  const extra=has.some(n=>REP.cats[n]==='Engineering'||PROT.test(n)||/Gift of Arthas|Stoneshield/.test(n));
   const score=Math.round(30*flaskUp+30*buffScore+25*Math.min(1,perBoss)+(weapon?7:0)+(extra?8:0));
   const L=score>=95?'A+':score>=88?'A':score>=75?'B':score>=60?'C':score>=45?'D':'F';
   const tips=[];
   if(!flasks.length) tips.push('No flask'); else if(flaskUp<0.8) tips.push(`Flask up on ${Math.round(flaskUp*100)}% of bosses`);
   if(kept.length<tgt) tips.push(`${kept.length} of ${tgt} buffs kept up`);
-  if(perBoss<1) tips.push(`${perBoss.toFixed(1)} pots per boss`);
+  if(perBoss<1) tips.push(`${perBoss.toFixed(1)} pots/sappers per boss`);
   if(!weapon&&role!=='Healer') tips.push('No weapon oil/stone'); else if(!weapon) tips.push('No mana oil');
   if((p.bosses||0)<3) tips.unshift(`Only on ${p.bosses||0} boss${p.bosses===1?'':'es'}, grade is rough`);
   return {role,score,L,flaskUp,flasks,kept,tgt,perBoss,weapon,extra,tips};
