@@ -93,7 +93,7 @@
         for (const q of pts) {
           if (!q || !q.on) { runStart = null; continue; }
           if (runStart === null) { runStart = q.s; nextAt = q.s + len; bump(q.k); }
-          while (q.e > nextAt + 60000) { bump(q.k); nextAt += len; }
+          while (q.s > nextAt + 60000) { bump(q.k); nextAt += len; } // pulled after the last one would have run out
         }
       }
       for (const [, g] of segList) {
