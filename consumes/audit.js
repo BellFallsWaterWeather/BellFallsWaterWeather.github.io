@@ -1,0 +1,94 @@
+/* Raid Consume Audit — runs on a Warcraft Logs (Forever) report page via the bookmarklet.
+   Reads the report the same way the WCL site does, counts consumables per player,
+   then hands the result to https://bellfallswaterweather.github.io/consumes/ for pricing. */
+(async function () {
+  const SITE = 'https://bellfallswaterweather.github.io/consumes/';
+  const m = location.pathname.match(/\/reports\/([A-Za-z0-9]+)/);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;z-index:2147483647;top:16px;right:16px;width:320px;padding:16px 18px;border-radius:12px;' +
+    'background:#14161c;color:#e8e6e3;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6);border:1px solid #3a3f4b';
+  const say = (html) => { box.innerHTML = '<div style="font-weight:700;color:#f0c94a;margin-bottom:6px">Raid Consume Audit</div>' + html; };
+  document.body.appendChild(box);
+  if (!/warcraftlogs\.com$/.test(location.hostname) || !m) {
+    say('Open a Warcraft Logs report first (a link with <b>/reports/…</b>), then click the bookmark again.' + closeBtn());
+    wireClose(); return;
+  }
+  const CODE = m[1];
+
+  const M = {
+    17628:['Flask of Supreme Power','Flask'],17626:['Flask of the Titans','Flask'],17627:['Flask of Distilled Wisdom','Flask'],17629:['Flask of Chromatic Resistance','Flask'],1293742:['Flask of Natural Precision','Flask'],1293741:['Flask of Natural Aggression','Flask'],
+    11390:['Arcane Elixir','Elixir'],1250931:['Elixir of Greater Fortitude','Elixir'],1245249:['Elixir of Minor Force','Elixir'],1250972:['Elixir of Nature Power','Elixir'],1250932:['Elixir of Wicked Regeneration','Elixir'],17538:['Elixir of the Mongoose','Elixir'],1250920:['Elixir of the Phalanx','Elixir'],7844:['Elixir of Firepower','Elixir'],17539:['Greater Arcane Elixir','Elixir'],1250926:["Greater Cleric's Elixir",'Elixir'],11396:['Elixir of Greater Intellect','Elixir'],1250948:['Greater Mageblood Elixir','Elixir'],1250944:['Lesser Mageblood Elixir','Elixir'],11405:['Elixir of Greater Strength','Elixir'],11474:['Elixir of Shadow Power','Elixir'],1310077:['Elixir of Holy Power','Elixir'],11371:['Gift of Arthas','Elixir'],3223:["Troll's Blood Elixir",'Elixir'],16591:['Noggenfogger Elixir','Elixir'],16593:['Noggenfogger Elixir','Elixir'],16595:['Noggenfogger Elixir','Elixir'],11348:['Elixir of Superior Defense','Elixir'],11406:['Elixir of Demonslaying','Elixir'],
+    16326:['Juju Ember','Juju'],16329:['Juju Might','Juju'],16323:['Juju Power','Juju'],16325:['Juju Chill','Juju'],16321:['Juju Escape','Juju'],16322:['Juju Flurry','Juju'],16327:['Juju Guile','Juju'],
+    17038:['Winterfall Firewater','Drink'],25804:['Rumsey Rum Black Label','Drink'],22790:["Kreeg's Stout Beatdown",'Drink'],22789:['Gordok Green Grog','Drink'],
+    17540:['Greater Stoneshield Potion','Potion'],17534:['Major Healing Potion','Potion'],17531:['Major Mana Potion','Potion'],17530:['Superior Mana Potion','Potion'],11903:['Greater Mana Potion','Potion'],1231578:['Major Discolored Healing Potion','Potion'],1251940:['Major Frenzy Potion','Potion'],1251932:['Major Spellblasting Potion','Potion'],1251931:['Superior Spellblasting Potion','Potion'],1252559:['Potion of Beast Slaying','Potion'],1252558:['Potion of Elemental Purging','Potion'],17549:['Greater Arcane Protection Potion','Potion'],17543:['Greater Fire Protection Potion','Potion'],17546:['Greater Nature Protection Potion','Potion'],17548:['Greater Shadow Protection Potion','Potion'],17544:['Greater Frost Protection Potion','Potion'],11364:['Magic Resistance Potion','Potion'],17528:['Mighty Rage Potion','Potion'],6613:['Great Rage Potion','Potion'],9512:['Thistle Tea','Potion'],15700:['Whipper Root Tuber','Potion'],27869:['Dark Rune','Potion'],16666:['Demonic Rune','Potion'],3169:['Limited Invulnerability Potion','Potion'],6615:['Free Action Potion','Potion'],24364:['Living Action Potion','Potion'],22729:['Major Rejuvenation Potion','Potion'],2379:['Swiftness Potion','Potion'],
+    13241:['Goblin Sapper Charge','Engineering'],23063:['Dense Dynamite','Engineering'],12562:['The Big One','Engineering'],19769:['Thorium Grenade','Engineering'],19784:['Dark Iron Bomb','Engineering'],
+    25120:['Lesser Mana Oil','Weapon'],25121:['Wizard Oil','Weapon'],25122:['Brilliant Wizard Oil','Weapon'],25123:['Brilliant Mana Oil','Weapon'],16138:['Dense Sharpening Stone','Weapon'],16622:['Dense Weightstone','Weapon'],22756:['Elemental Sharpening Stone','Weapon'],1302306:['Imbue Accuracy','Weapon'],1302310:['Imbue Precision','Weapon']
+  };
+  // buff length in minutes, used to estimate how many were drunk across the night
+  const LEN = { Flask:120, Elixir:60, Juju:30, Drink:30 };
+  const SPECIAL = { 'Rumsey Rum Black Label':15, "Kreeg's Stout Beatdown":15, 'Gordok Green Grog':15, 'Juju Might':10, 'Juju Ember':10, 'Juju Chill':10, 'Juju Escape':10, 'Juju Flurry':0.4, 'Noggenfogger Elixir':10, 'Elixir of Minor Force':30 };
+  const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
+
+  try {
+    say('Reading report <b>' + CODE + '</b>…');
+    const fp = await fetch(`/reports/fights-and-participants/${CODE}/0?lang=en&`).then(r => r.json());
+    const END = fp.fights[fp.fights.length - 1].end_time;
+    const players = fp.friendlies.filter(f => !['Pet', 'NPC'].includes(f.type));
+    const bosses = fp.fights.filter(f => f.boss > 0).map(f => ({ id: f.id, s: f.start_time, e: f.end_time }));
+    const zones = [...new Set(fp.fights.map(f => f.zoneName).filter(Boolean))].join(', ');
+    const out = []; const cats = {}; let done = 0;
+    const one = async (p) => {
+      const part = new Set(String(p.fights).split('.').filter(Boolean).map(Number));
+      const pf = bosses.filter(f => part.has(f.id));
+      const items = {};
+      const add = (n, c) => { cats[n] = c; return items[n] = items[n] || { casts: 0, est: 0 }; };
+      const ct = await fetch(`/reports/table/casts/${CODE}/0/0/${END}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
+      const cd = new DOMParser().parseFromString(ct, 'text/html');
+      for (const r of cd.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
+        const id = r.id.split('-')[3]; if (!M[id]) continue;
+        add(M[id][0], M[id][1]).casts += parseInt(r.children[1].innerText.replace(/,/g, '')) || 0;
+      }
+      const at = await fetch(`/reports/auras/${CODE}/0/0/${END}/buffs/0/${p.id}/0/0/0/source/0/-1.0.-1.-1/0/Any/Any/0`).then(r => r.text());
+      const ad = new DOMParser().parseFromString(at, 'text/html');
+      for (const r of ad.querySelectorAll('table[id^="main-table-"] tbody > tr')) {
+        const a = r.querySelector('[onload*="setAbilityFilter("]'); if (!a) continue;
+        const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1]; if (!M[id]) continue;
+        const [name, cat] = M[id]; const it = add(name, cat);
+        const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [l / 100 * END, (l + w) / 100 * END]; });
+        let est = 1;
+        if (BUFF.has(cat) && pcs.length && pf.length) {
+          const len = (SPECIAL[name] ?? LEN[cat]) * 60000;
+          const on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
+          let n = 0, s0 = null, e0 = null;
+          for (let i = 0; i < pf.length; i++) {
+            if (on[i]) { if (s0 === null) s0 = pf[i].s; e0 = pf[i].e; }
+            else if (s0 !== null) { n += Math.max(1, Math.ceil((e0 - s0) / len)); s0 = null; }
+          }
+          if (s0 !== null) n += Math.max(1, Math.ceil((e0 - s0) / len));
+          est = Math.max(1, n);
+        }
+        it.est = Math.max(it.est, est);
+      }
+      const fin = {}; for (const [k, x] of Object.entries(items)) fin[k] = Math.max(x.casts, x.est, 1);
+      out.push({ name: p.name, cls: p.type, items: fin });
+      done++; say('Counting consumables… ' + done + ' / ' + players.length + ' players');
+    };
+    const queue = players.slice();
+    await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    const title = document.title.replace(/\s*\|.*$/, '').replace(/^.*Report:\s*/, '').trim();
+    const rep = { code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats };
+    const json = JSON.stringify(rep);
+    const data = btoa(unescape(encodeURIComponent(json)));
+    const url = SITE + '#d=' + data;
+    const count = out.reduce((s, p) => s + Object.values(p.items).reduce((a, b) => a + b, 0), 0);
+    say('Done: <b>' + count + '</b> consumables across <b>' + out.length + '</b> players.<br>' +
+      '<a id="cauOpen" href="' + url + '" target="_blank" style="display:inline-block;margin-top:10px;padding:8px 14px;border-radius:8px;background:#f0c94a;color:#14161c;font-weight:700;text-decoration:none">Open priced audit →</a>' + closeBtn());
+    wireClose();
+  } catch (e) {
+    say('Something went wrong reading this report: ' + String(e && e.message || e) + closeBtn());
+    wireClose();
+  }
+  function closeBtn() { return '<div style="text-align:right;margin-top:8px"><a href="#" id="cauClose" style="color:#9aa3b2;font-size:12px">close</a></div>'; }
+  function wireClose() { const c = box.querySelector('#cauClose'); if (c) c.onclick = (e) => { e.preventDefault(); box.remove(); }; }
+})();

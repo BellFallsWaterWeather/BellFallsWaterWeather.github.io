@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raid Consume Audit · WoW Forever</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1c2029;--line:#2a2f3a;--text:#e8e6e3;--mut:#9aa3b2;--gold:#f0c94a;--silver:#c9d1dc;--copper:#d38b52;
+--Flask:#b07cff;--Elixir:#5fb7ff;--Juju:#7bd88f;--Drink:#e6a25a;--Potion:#ff6f7d;--Engineering:#f0c94a;--Weapon:#9aa3b2}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -200px,#1d2333 0,transparent 70%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;margin:0;letter-spacing:.2px}
+h1 span{color:var(--gold)}
+.sub{color:var(--mut);margin:4px 0 22px}
+h2{font-size:18px;margin:34px 0 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text]{flex:1;min-width:240px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 13px;font-size:15px}
+button,.btn{background:var(--gold);color:#14161c;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;text-decoration:none;font-size:14px;display:inline-block}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.bm{background:linear-gradient(180deg,#ffd862,#e0b437);cursor:grab}
+.steps{margin:12px 0 0;padding-left:20px;color:var(--mut)}
+.steps b{color:var(--text)}
+.msg{margin-top:10px;color:var(--mut);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card .k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.card .v{font-size:22px;font-weight:700;margin-top:4px}
+.card .v small{font-size:13px;font-weight:500;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.money .g{color:var(--gold)}.money .s{color:var(--silver)}.money .c{color:var(--copper)}
+.money i{font-style:normal;opacity:.75;font-size:.85em;margin-left:1px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none;white-space:nowrap}
+td.num,th.num{text-align:right;white-space:nowrap}
+tbody tr:hover{background:#1a1e27}
+.who{color:var(--mut);font-size:13px}
+.who b{font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;background:var(--panel2);color:var(--text)}
+.chip.off{opacity:.38}
+.bar{height:6px;border-radius:3px;background:var(--gold);opacity:.8}
+.pl summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line)}
+.pl summary::-webkit-details-marker{display:none}
+.pl summary:hover{background:#1a1e27}
+.pl .name{font-weight:700}
+.pl .cls{color:var(--mut);font-weight:400;font-size:13px;margin-left:6px}
+.pl .items{padding:6px 12px 14px 28px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 18px;font-size:14px}
+.pl .items div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #262b35;padding:3px 0}
+.na{color:#ff9a9a;font-size:12px}
+.note{color:var(--mut);font-size:13px;margin-top:10px}
+.hide{display:none}
+.toprow{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.src{color:var(--mut);font-size:13px}
+.src a{color:var(--gold)}
+.scroll{overflow-x:auto}
+@media(max-width:640px){.pl summary{grid-template-columns:1fr auto}.pl summary .cnt{display:none}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Raid <span>Consume Audit</span></h1>
+  <div class="sub">Flasks, elixirs, juju, potions, bombs and sappers from any WoW Forever Warcraft Logs report, priced from the auction house.</div>
+
+  <div class="panel" id="start">
+    <div class="row">
+      <input type="text" id="link" placeholder="Paste a Warcraft Logs link, e.g. https://forever.warcraftlogs.com/reports/…">
+      <button id="go">Audit log</button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <ol class="steps">
+      <li><b>One-time setup:</b> drag this button to your bookmarks bar → <a class="btn bm" id="bmk" href="#">Consume Audit</a></li>
+      <li>Open any log on <b>forever.warcraftlogs.com</b> (or paste the link above and press Audit log).</li>
+      <li>Click the <b>Consume Audit</b> bookmark while the log is open. When it finishes, press <b>Open priced audit</b>.</li>
+    </ol>
+  </div>
+
+  <div id="report" class="hide">
+    <div class="toprow">
+      <div>
+        <h2 id="rTitle" style="margin-bottom:2px"></h2>
+        <div class="src" id="rSrc"></div>
+      </div>
+      <div class="row"><a class="btn ghost" id="share" href="#">Copy share link</a><a class="btn ghost" id="csv" href="#">Download CSV</a></div>
+    </div>
+    <div class="cards" id="cards" style="margin-top:16px"></div>
+
+    <h2>By consumable</h2>
+    <div class="chips" id="chips"></div>
+    <div class="panel scroll" style="padding:4px 8px">
+      <table id="tItems"><thead><tr>
+        <th data-k="name">Consumable</th><th data-k="qty" class="num">Used</th><th data-k="each" class="num">Price each</th><th data-k="total" class="num">Total</th><th>Used by</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <h2>By player</h2>
+    <div class="panel" style="padding:0" id="players"></div>
+
+    <div class="note" id="method"></div>
+  </div>
+
+  <h2>Prices used</h2>
+  <details class="panel"><summary style="cursor:pointer" id="pSum">Price list</summary>
+    <div class="scroll"><table id="tPrices" style="margin-top:10px"><thead><tr><th>Item</th><th class="num">Price</th><th>Note</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</div>
+<script>
+const SITE='https://bellfallswaterweather.github.io/consumes/';
+const CLS={Druid:'#FF7C0A',Hunter:'#AAD372',Mage:'#3FC7EB',Paladin:'#F48CBA',Priest:'#FFFFFF',Rogue:'#FFF468',Shaman:'#0070DD',Warlock:'#8788EE',Warrior:'#C69B6D'};
+const CATS=['Flask','Elixir','Juju','Drink','Potion','Engineering','Weapon'];
+const CATNAME={Flask:'Flasks',Elixir:'Elixirs',Juju:'Juju',Drink:'Drinks',Potion:'Potions & runes',Engineering:'Bombs & sappers',Weapon:'Oils & stones'};
+let PRICES={prices:{},notes:{}}, REP=null, offCats=new Set(), sortK='total', sortDir=-1;
+
+document.getElementById('bmk').href="javascript:(()=>{var s=document.createElement('script');s.src='"+SITE+"audit.js?v='+Date.now();document.body.appendChild(s)})()";
+document.getElementById('bmk').onclick=e=>{e.preventDefault();say('Drag the button to your bookmarks bar instead of clicking it here.');};
+
+function say(t){document.getElementById('msg').textContent=t;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function money(c){ if(c===undefined) return '<span class="na">no price yet</span>'; if(c==null) return '<span class="na">not on AH</span>'; c=Math.round(c); const g=Math.floor(c/10000), s=Math.floor(c%10000/100), cc=c%100;
+  let h=''; if(g) h+=`<span class="g">${g.toLocaleString()}<i>g</i></span> `; if(g||s) h+=`<span class="s">${s}<i>s</i></span> `; if(!g) h+=`<span class="c">${cc}<i>c</i></span>`; return `<span class="money">${h.trim()}</span>`;}
+function plain(c){ if(c==null) return ''; c=Math.round(c); return (c/10000).toFixed(2); }
+function price(n){ return (n in (PRICES.prices||{}))?PRICES.prices[n]:undefined; }
+
+function codeFrom(s){ const m=String(s).match(/reports\/([A-Za-z0-9]{8,})/)||String(s).match(/^([A-Za-z0-9]{12,})$/); return m?m[1]:null; }
+
+document.getElementById('go').onclick=async()=>{
+  const code=codeFrom(document.getElementById('link').value.trim());
+  if(!code){say('That doesn\'t look like a Warcraft Logs report link.');return;}
+  const r=await fetch('reports/'+code+'.json',{cache:'no-store'}).catch(()=>null);
+  if(r&&r.ok){ history.replaceState(null,'','?r='+code); REP=await r.json(); render(); say('Showing the saved audit for this log.'); return; }
+  say('Opening the log in a new tab. Click your Consume Audit bookmark there.');
+  window.open('https://forever.warcraftlogs.com/reports/'+code,'_blank');
+};
+
+async function boot(){
+  try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
+  renderPrices();
+  const h=location.hash.match(/#d=(.+)$/); const q=new URLSearchParams(location.search).get('r');
+  if(h){ try{ REP=JSON.parse(decodeURIComponent(escape(atob(h[1])))); }catch(e){ say('Couldn\'t read that audit link.'); } }
+  else if(q){ const r=await fetch('reports/'+q+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) REP=await r.json(); }
+  if(REP) render();
+}
+
+function compute(){
+  const items={}, players=[];
+  for(const p of REP.players){
+    let spend=0, n=0, unpriced=0; const list=[];
+    for(const [k,q] of Object.entries(p.items)){
+      const cat=REP.cats[k]||'Potion'; if(offCats.has(cat)) continue;
+      const each=price(k); const tot=each==null?each:each*q;
+      if(tot!=null) spend+=tot; else unpriced+=q; n+=q;
+      list.push({k,q,each,tot,cat});
+      const it=items[k]=items[k]||{name:k,cat,qty:0,each,total:0,who:[]};
+      it.qty+=q; if(tot!=null) it.total+=tot; it.who.push([p.name,p.cls,q]);
+    }
+    list.sort((a,b)=>(b.tot??-1)-(a.tot??-1));
+    players.push({...p,spend,n,unpriced,list});
+  }
+  return {items:Object.values(items),players};
+}
+
+function render(){
+  document.getElementById('report').classList.remove('hide');
+  document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
+  document.getElementById('rSrc').innerHTML=`<a href="https://forever.warcraftlogs.com/reports/${esc(REP.code)}" target="_blank">${esc(REP.code)}</a>${REP.zones?' · '+esc(REP.zones):''} · ${REP.players.length} players · prices ${esc(PRICES.realm||'')} ${PRICES.updated?'('+esc(PRICES.updated)+')':''}`;
+  // chips
+  const present=new Set(Object.values(REP.cats));
+  document.getElementById('chips').innerHTML=CATS.filter(c=>present.has(c)).map(c=>`<span class="chip ${offCats.has(c)?'off':''}" data-c="${c}"><span class="dot" style="background:var(--${c})"></span>${CATNAME[c]}</span>`).join('');
+  document.querySelectorAll('.chip').forEach(el=>el.onclick=()=>{const c=el.dataset.c; offCats.has(c)?offCats.delete(c):offCats.add(c); render();});
+  const {items,players}=compute();
+  const total=items.reduce((s,i)=>s+i.total,0), count=items.reduce((s,i)=>s+i.qty,0);
+  const byCat={}; for(const i of items) byCat[i.cat]=(byCat[i.cat]||0)+i.total;
+  const top=[...players].sort((a,b)=>b.spend-a.spend)[0];
+  const unp=items.filter(i=>i.each==null);
+  let cards=`<div class="card"><div class="k">Total spent</div><div class="v">${money(total)}</div></div>
+  <div class="card"><div class="k">Consumables used</div><div class="v">${count.toLocaleString()}</div></div>
+  <div class="card"><div class="k">Average per player</div><div class="v">${money(total/Math.max(1,players.length))}</div></div>`;
+  if(top) cards+=`<div class="card"><div class="k">Biggest spender</div><div class="v" style="font-size:17px;color:${CLS[top.cls]||'#fff'}">${esc(top.name)}<br><small>${money(top.spend)}</small></div></div>`;
+  for(const c of CATS) if(byCat[c]!=null) cards+=`<div class="card"><div class="k"><span class="dot" style="background:var(--${c})"></span>${CATNAME[c]}</div><div class="v" style="font-size:18px">${money(byCat[c])}</div></div>`;
+  document.getElementById('cards').innerHTML=cards;
+  // items table
+  items.sort((a,b)=>{const x=a[sortK],y=b[sortK]; if(sortK==='name') return sortDir*String(x).localeCompare(String(y)); return sortDir*(((x??-1))-((y??-1)));});
+  const maxT=Math.max(1,...items.map(i=>i.total));
+  document.querySelector('#tItems tbody').innerHTML=items.map(i=>`<tr>
+    <td><span class="dot" style="background:var(--${i.cat})"></span>${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td>
+    <td class="num">${i.qty}</td><td class="num">${money(i.each)}</td>
+    <td class="num">${i.each==null?'—':money(i.total)}<div class="bar" style="width:${(i.total/maxT*100).toFixed(1)}%;margin-left:auto;margin-top:4px"></div></td>
+    <td class="who">${i.who.sort((a,b)=>b[2]-a[2]).map(([n,c,q])=>`<b style="color:${CLS[c]||'#fff'}">${esc(n)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
+  document.querySelectorAll('#tItems th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=k==='name'?1:-1;} render();});
+  // players
+  players.sort((a,b)=>b.spend-a.spend);
+  document.getElementById('players').innerHTML=players.map(p=>`<details class="pl"><summary>
+      <div><span class="name" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</span><span class="cls">${esc(p.cls)}</span></div>
+      <div class="who cnt">${p.n} used${p.unpriced?` · ${p.unpriced} unpriced`:''}</div>
+      <div style="text-align:right;min-width:120px">${money(p.spend)}</div></summary>
+      <div class="items">${p.list.map(x=>`<div><span><span class="dot" style="background:var(--${x.cat})"></span>${x.q}× ${esc(x.k)}</span><span>${x.tot==null?'<span class="na">n/a</span>':money(x.tot)}</span></div>`).join('')}</div></details>`).join('');
+  document.getElementById('method').innerHTML=`How it's counted: potions, runes, bombs, sappers, oils and stones are counted from every use in the log (bosses and trash). Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls: each unbroken stretch counts as one per buff length (flask 2 h, elixir 1 h, Firewater/juju 30 min, Rumsey 15 min), and a fresh one after a buff drops (for example after a death). ${unp.length?`Not priced (none on the AH): ${unp.map(i=>esc(i.name)).join(', ')}.`:''}`;
+  document.getElementById('share').onclick=e=>{e.preventDefault(); const u=(new URLSearchParams(location.search).get('r'))?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP)))); navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
+  document.getElementById('csv').onclick=e=>{e.preventDefault(); const rows=[['Player','Class','Consumable','Category','Qty','Price each (g)','Total (g)']];
+    for(const p of players) for(const x of p.list) rows.push([p.name,p.cls,x.k,x.cat,x.q,plain(x.each),plain(x.tot)]);
+    const blob=new Blob([rows.map(r=>r.map(v=>/[",]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n')],{type:'text/csv'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='consumes-'+REP.code+'.csv'; a.click();};
+}
+
+function renderPrices(){
+  const e=Object.entries(PRICES.prices||{}).sort((a,b)=>a[0].localeCompare(b[0]));
+  document.getElementById('pSum').textContent=`Price list · ${PRICES.realm||''} · ${PRICES.source||''} · updated ${PRICES.updated||'?'}`;
+  document.querySelector('#tPrices tbody').innerHTML=e.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td><td class="who">${esc((PRICES.notes||{})[k]||'')}</td></tr>`).join('');
+}
+boot();
+</script>
+</body>
+</html>
