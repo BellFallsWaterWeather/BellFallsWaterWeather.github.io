@@ -72,6 +72,9 @@ tbody tr:hover{background:#1a1e27}
 .slotbox b{display:block;font-size:13px}
 .slotbox span{color:var(--mut);font-size:12px}
 .hide{display:none}
+.toggle{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.toggle button{background:transparent;color:var(--mut);border-radius:8px;padding:7px 13px}
+.toggle button.on{background:var(--gold);color:#14161c}
 details.gold>summary{cursor:pointer;font-size:19px;font-weight:700;margin:36px 0 6px;list-style:none}
 details.gold>summary::-webkit-details-marker{display:none}
 details.gold>summary:before{content:'▸ ';color:var(--mut)}
@@ -109,8 +112,11 @@ details.gold[open]>summary:before{content:'▾ '}
     <div class="msg" id="msg2"></div>
     <div class="hero" id="hero"></div>
 
-    <h2>Buff check</h2>
-    <div class="lead">Each spec has a checklist: the buffs that at least half of the top 10 players of that spec had up (<span id="benchSrc"></span>). Pick a raid, a fight or a player to see exactly what was up and what was missing.</div>
+    <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:30px">
+      <h2 style="margin:0">Buff check</h2>
+      <div class="toggle" id="modeT"><button data-m="std">Normal</button><button data-m="meta">Tryhard meta</button></div>
+    </div>
+    <div class="lead" id="modeLead"></div>
     <div class="pickers">
       <label>Raid<select id="selRaid"></select></label>
       <label>Fight<select id="selFight"></select></label>
@@ -119,8 +125,8 @@ details.gold[open]>summary:before{content:'▾ '}
     <div class="panel" id="view"></div>
 
     <h2>Grades</h2>
-    <div class="lead">Score out of 100: <b>75</b> for how much of their spec's checklist they had up on boss pulls, <b>25</b> for potions, runes and sappers used (about one per boss is full marks). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below. Click a name to see their fights.</div>
-    <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th>Checklist up</th><th class="num">Pots &amp; sappers / boss</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
+    <div class="lead" id="gradeLead"></div>
+    <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th id="thUp">Checklist up</th><th class="num">Pots &amp; sappers / boss</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
 
     <details class="gold" id="goldBox"><summary>Gold spent</summary>
       <div class="lead">Priced at the lowest auction house buyout. Flasks, elixirs, juju and drinks taken before the log started are estimated from how long the buff was up.</div>
@@ -154,6 +160,7 @@ const SLOT={'Elixir of Greater Strength':'Strength','Juju Power':'Strength','Win
 const slotOf=n=>/^Flask of /.test(n)?'Flask':SLOT[n]||null;
 const SLOTORDER=['Flask','Food','Drink','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
 let PRICES={prices:{},notes:{}}, BENCH={specs:{}}, REP=null, P=[], GROUPS=[], BOSSES=[];
+let MODE=(()=>{try{return localStorage.getItem('cauMode')||'std'}catch(e){return 'std'}})();
 
 document.getElementById('bmk').href="javascript:(()=>{var s=document.createElement('script');s.src='"+SITE+"audit.js?v='+Date.now();document.body.appendChild(s)})()";
 document.getElementById('bmk').onclick=e=>{e.preventDefault();say('Drag the button to your bookmarks bar instead of clicking it here.');};
@@ -212,11 +219,41 @@ function checklist(p){
     if(share>=0.5) out.push({slot:s,share,top:list[0][0],alts:list.map(x=>x[0]),n:b.n,cnt:Math.min(b.n,list.reduce((a,x)=>a+x[1],0))}); }
   return out.sort((a,b)=>SLOTORDER.indexOf(a.slot)-SLOTORDER.indexOf(b.slot));
 }
+// Normal mode: the player's own usual buffs (flask, elixirs, juju, drinks, food they had up on at least half their boss pulls)
+function ownList(p){
+  const fs=Object.values(p.fights); const n=Math.max(1,fs.length); const cnt={};
+  fs.forEach(on=>Object.keys(on).forEach(k=>cnt[k]=(cnt[k]||0)+1));
+  return Object.entries(cnt).filter(([k,c])=>['Flask','Elixir','Juju','Drink','Food'].includes(REP.cats[k]||(k==='Well Fed'?'Food':''))&&!/Minor Force|Demonslaying/.test(k)&&c/n>=0.5)
+    .map(([k,c])=>({slot:k.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''),item:k,top:k,alts:[k],cnt:c,n:fs.length,own:true}))
+    .sort((a,b)=>SLOTORDER.indexOf(slotOf(a.item))-SLOTORDER.indexOf(slotOf(b.item)));
+}
 function checkFight(p,bid){
   const on=p.fights[bid]; if(!on) return null;
+  if(MODE==='std'){ const miss=p.cl.filter(c=>!on[c.item]), hit=p.cl.filter(c=>on[c.item]); return {on,miss,hit}; }
   const upSlots=new Set(Object.keys(on).map(slotOf).filter(Boolean));
   const miss=p.cl.filter(c=>!upSlots.has(c.slot)), hit=p.cl.filter(c=>upSlots.has(c.slot));
   return {on,miss,hit};
+}
+// Normal grade (the original rules): flask uptime 30, own buffs kept up 30, pots & sappers per boss 25, weapon oil/stone 7, extras 8
+function gradeStd(p){
+  const fs=Object.values(p.fights), n=Math.max(1,fs.length), has=Object.keys(p.items);
+  const flaskUp=fs.filter(on=>Object.keys(on).some(k=>/^Flask of /.test(k))).length/n;
+  const tgt={Tank:5,Physical:3,Caster:3,Healer:2}[p.role];
+  const cnt={}; fs.forEach(on=>Object.keys(on).forEach(k=>cnt[k]=(cnt[k]||0)+1));
+  const buffs=Object.keys(cnt).filter(k=>['Elixir','Juju','Drink'].includes(REP.cats[k])&&!/Minor Force|Demonslaying/.test(k));
+  const kept=buffs.filter(k=>cnt[k]/n>=0.5);
+  const buffScore=Math.min(1,buffs.reduce((s,k)=>s+Math.min(1,cnt[k]/n/0.75),0)/tgt);
+  const pots=has.filter(k=>(REP.cats[k]==='Potion'&&!/Protection Potion|Magic Resistance/.test(k))||/Goblin Sapper Charge|The Big One/.test(k)).reduce((s,k)=>s+p.items[k],0);
+  const perBoss=pots/Math.max(1,p.bosses||0);
+  const weapon=p.cls==='Hunter'||has.some(k=>REP.cats[k]==='Weapon');
+  const extra=has.some(k=>REP.cats[k]==='Engineering'||/Protection Potion|Magic Resistance|Gift of Arthas|Stoneshield/.test(k));
+  const score=Math.round(30*flaskUp+30*buffScore+25*Math.min(1,perBoss)+(weapon?7:0)+(extra?8:0));
+  const L=score>=95?'A+':score>=88?'A':score>=75?'B':score>=60?'C':score>=45?'D':'F';
+  const usual=[]; if(flaskUp<0.8) usual.push({slot:flaskUp?`Flask up on only ${Math.round(flaskUp*100)}% of bosses`:'No flask',pct:null});
+  if(kept.length<tgt) usual.push({slot:`${kept.length} of ${tgt} elixir/juju/drink buffs kept up`,pct:null});
+  if(perBoss<1) usual.push({slot:`${perBoss.toFixed(1)} pots/sappers per boss`,pct:null});
+  if(!weapon) usual.push({slot:'No weapon oil/stone seen',pct:null});
+  return {match:flaskUp*0.5+Math.min(1,kept.length/tgt)*0.5,perBoss,score,L,usual,n:fs.length,flaskUp,kept:kept.length,tgt};
 }
 function grade(p){
   const fights=Object.keys(p.fights); let tot=0,n=0; const missCount={};
@@ -273,18 +310,28 @@ function mergeReps(a,b){
 // ---------- render ----------
 function render(){
   document.getElementById('report').classList.remove('hide');
-  P=REP.players.map(flat).map(p=>{ const q={...p}; q.specX=specOf(q); q.role=roleOf(q); q.cl=checklist(q); q.gr=grade(q); return q; });
+  P=REP.players.map(flat).map(p=>{ const q={...p}; q.specX=specOf(q); q.role=roleOf(q); q.cl=MODE==='meta'?checklist(q):ownList(q); q.gr=MODE==='meta'?grade(q):gradeStd(q); return q; });
+  document.querySelectorAll('#modeT button').forEach(b=>{ b.classList.toggle('on',b.dataset.m===MODE); b.onclick=()=>{ MODE=b.dataset.m; try{localStorage.setItem('cauMode',MODE)}catch(e){}
+    const keep=[document.getElementById('selRaid').value,document.getElementById('selFight').value,document.getElementById('selPlayer').value]; render();
+    const [r,f,pl]=keep; const sR=document.getElementById('selRaid'); sR.value=r; sR.onchange(); document.getElementById('selFight').value=f; document.getElementById('selPlayer').value=pl; drawView(); }; });
+  const bs=BENCH.source?BENCH.source.replace(/^Top 10 Warcraft Logs parses per spec on /,'top 10 logs on ').replace(/, buffs.*$/,'')+', '+(BENCH.updated||''):'';
+  document.getElementById('modeLead').innerHTML=MODE==='meta'
+    ?`<b>Tryhard meta:</b> each spec has a checklist of the buffs that at least half of the top 10 players of that spec had up (${esc(bs)}). Pick a raid, fight or player to see what was up and what was missing compared to them.`
+    :`<b>Normal:</b> each player is checked against their <i>own</i> usual buffs (the flask, elixirs, juju, drinks and food they had up on most boss pulls). A missing square means something they normally run had dropped for that fight. Switch to <b>Tryhard meta</b> to compare against top players of their spec.`;
+  document.getElementById('gradeLead').innerHTML=MODE==='meta'
+    ?'Score out of 100: <b>75</b> for how much of their spec\'s top-player checklist they had up on boss pulls, <b>25</b> for potions, runes and sappers (about one per boss is full marks). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below. Click a name to see their fights.'
+    :'Score out of 100: flask uptime on bosses <b>30</b>, elixir/juju/drink buffs kept up <b>30</b> (5 for tanks, 3 for DPS, 2 for healers), potions, runes and sappers per boss <b>25</b>, weapon oil or stone <b>7</b> (hunters exempt), bombs/protection potions/Stoneshield/Gift of Arthas <b>8</b>. A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below. Click a name to see their fights.';
+  document.getElementById('thUp').textContent=MODE==='meta'?'Top-player checklist up':'Flask & buffs up';
   buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
   document.getElementById('rSrc').innerHTML=(REP.merged||[REP.code]).map(c=>`<a style="color:var(--gold)" href="https://forever.warcraftlogs.com/reports/${esc(c)}" target="_blank">${esc(c)}</a>`).join(' + ')+` · ${P.length} players · ${BOSSES.length} boss pulls`;
-  document.getElementById('benchSrc').textContent=BENCH.source?BENCH.source.replace(/^Top 10 Warcraft Logs parses per spec on /,'top 10 logs on ').replace(/, buffs.*$/,'')+', '+(BENCH.updated||''):'';
   // hero
   const spend=spendAll(); const best=[...P].sort((a,b)=>b.gr.score-a.gr.score)[0], worst=[...P].filter(p=>p.bosses>=3).sort((a,b)=>a.gr.score-b.gr.score)[0];
   const avg=Math.round(P.filter(p=>p.bosses>=3).reduce((s,p)=>s+p.gr.match,0)/Math.max(1,P.filter(p=>p.bosses>=3).length)*100);
   document.getElementById('hero').innerHTML=
-   `<div class="card"><div class="k">Raid checklist up</div><div class="v">${avg}%</div><div class="s">average share of each player's spec checklist up on boss pulls</div></div>
-    <div class="card"><div class="k">Best prepared</div><div class="v" style="font-size:18px;color:${CLS[best.cls]}">${esc(best.name)}</div><div class="s"><span class="grade g${best.gr.L[0]}" style="font-size:12px">${best.gr.L}</span> ${Math.round(best.gr.match*100)}% of checklist up</div></div>
-    ${worst?`<div class="card"><div class="k">Needs the most work</div><div class="v" style="font-size:18px;color:${CLS[worst.cls]}">${esc(worst.name)}</div><div class="s"><span class="grade g${worst.gr.L[0]}" style="font-size:12px">${worst.gr.L}</span> ${Math.round(worst.gr.match*100)}% of checklist up</div></div>`:''}
+   `<div class="card"><div class="k">${MODE==='meta'?'Top-player checklist up':'Usual buffs up'}</div><div class="v">${avg}%</div><div class="s">${MODE==='meta'?"average share of each spec's top-player checklist up on boss pulls":'average share of flask and buffs kept up on boss pulls'}</div></div>
+    <div class="card"><div class="k">Best prepared</div><div class="v" style="font-size:18px;color:${CLS[best.cls]}">${esc(best.name)}</div><div class="s"><span class="grade g${best.gr.L[0]}" style="font-size:12px">${best.gr.L}</span> grade ${best.gr.score}/100</div></div>
+    ${worst?`<div class="card"><div class="k">Needs the most work</div><div class="v" style="font-size:18px;color:${CLS[worst.cls]}">${esc(worst.name)}</div><div class="s"><span class="grade g${worst.gr.L[0]}" style="font-size:12px">${worst.gr.L}</span> grade ${worst.gr.score}/100</div></div>`:''}
     <div class="card"><div class="k">Gold spent</div><div class="v">${money(spend.total)}</div><div class="s">${spend.count.toLocaleString()} consumables · <a href="#goldBox" style="color:var(--gold)" onclick="document.getElementById('goldBox').open=true">details</a></div></div>`;
   // pickers
   const sR=document.getElementById('selRaid'), sF=document.getElementById('selFight'), sP=document.getElementById('selPlayer');
@@ -305,7 +352,7 @@ function pickPlayer(name,fight){ const sP=document.getElementById('selPlayer'); 
   if(fight!==undefined){ const b=BOSSES.find(x=>x.id===fight); const sR=document.getElementById('selRaid'); if(b){ sR.value=String(GROUPS.indexOf(b.g)); sR.onchange(); document.getElementById('selFight').value=fight; } }
   drawView(); document.querySelector('.pickers').scrollIntoView({behavior:'smooth'}); }
 const pn=p=>`<span class="pname" style="color:${CLS[p.cls]||'#fff'}" onclick="pickPlayer(${esc(JSON.stringify(p.name))})">${esc(p.name)}</span>`;
-const missChips=list=>list.map(m=>`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
+const missChips=list=>list.map(m=>m.own?`<span class="chip miss">${icon(m.item)}${esc(m.item)}</span>`:`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
 const upChips=on=>Object.keys(on).sort((a,b)=>SLOTORDER.indexOf(slotOf(a))-SLOTORDER.indexOf(slotOf(b))).map(n=>`<span class="chip ok" title="${esc(n)}">${icon(n)}${esc(n.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''))}</span>`).join('');
 
 function drawView(){
@@ -316,17 +363,17 @@ function drawView(){
     const p=P.find(x=>x.name===pnm); const g=p.gr;
     const rows=bosses.map(b=>({b,c:checkFight(p,b.id)})).filter(x=>x.c);
     v.innerHTML=`<div class="pcard"><div><div class="big">${g.L}</div><div class="who" style="text-align:center">${g.score}/100</div></div>
-      <div><div style="font-size:20px;font-weight:800;color:${CLS[p.cls]}">${esc(p.name)}</div><div class="who">${esc(p.specX||'')} ${esc(p.cls)} · ${p.bosses} boss pulls · ${Math.round(g.match*100)}% of checklist up · ${g.perBoss.toFixed(1)} pots &amp; sappers per boss</div>
-      <div style="margin-top:10px;font-weight:600">What top ${esc(p.specX||'')} ${esc(p.cls)}s have up:</div>
-      <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players</span></div></div>`).join(''):'<span class="who">No top-player data for this spec yet.</span>'}</div></div></div>
-      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>Missing (vs top players)</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}</div></td>
+      <div><div style="font-size:20px;font-weight:800;color:${CLS[p.cls]}">${esc(p.name)}</div><div class="who">${esc(p.specX||'')} ${esc(p.cls)} · ${p.bosses} boss pulls · ${MODE==='meta'?Math.round(g.match*100)+'% of top-player checklist up':(g.flaskUp!=null?'flask up on '+Math.round(g.flaskUp*100)+'% of bosses · '+g.kept+'/'+g.tgt+' buffs kept up':'')} · ${g.perBoss.toFixed(1)} pots &amp; sappers per boss</div>
+      <div style="margin-top:10px;font-weight:600">${MODE==='meta'?`What top ${esc(p.specX||'')} ${esc(p.cls)}s have up:`:`What ${esc(p.name.split(' ')[0])} usually keeps up:`}</div>
+      <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${c.own?`up on ${c.cnt}/${c.n} boss pulls`:`${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players`}</span></div></div>`).join(''):`<span class="who">${MODE==='meta'?'No top-player data for this spec yet.':'No buffs kept up on most pulls.'}</span>`}</div></div></div>
+      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}</div></td>
         <td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join(''):'<tr><td colspan="3" class="who">Not in these fights.</td></tr>'}</tbody></table></div>`;
     return;
   }
   if(fid){ // one fight, everyone
     const b=bosses[0]; const rows=P.map(p=>({p,c:checkFight(p,fid)})).filter(x=>x.c).sort((a,b2)=>b2.c.miss.length-a.c.miss.length||a.p.name.localeCompare(b2.p.name));
     v.innerHTML=`<div style="font-size:18px;font-weight:700">${esc(b.name)}${b.kill?'':' <span class="na">wipe</span>'} <span class="who">· ${esc(b.g.short)} · ${rows.length} players · ${rows.filter(x=>!x.c.miss.length).length} had everything up</span></div>
-      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>Missing (vs top players)</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap">${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap">${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
   // everyone, many fights: grid
@@ -334,7 +381,7 @@ function drawView(){
   const ids=new Set(bosses.map(b=>b.id));
   const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
   const ps=P.filter(p=>Object.keys(p.fights).some(b=>ids.has(b))).sort((a,b)=>(roleOrder[a.role]-roleOrder[b.role])||a.name.localeCompare(b.name));
-  let h=`<div class="legend"><span><i class="c0"></i>full checklist up</span><span><i class="c1"></i>1 missing</span><span><i class="c2"></i>2+ missing</span><span><i class="cx"></i>not in the fight</span><span>Click any square for details.</span></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
+  let h=`<div class="legend"><span><i class="c0"></i>${MODE==='meta'?'full checklist up':'all usual buffs up'}</span><span><i class="c1"></i>1 missing</span><span><i class="c2"></i>2+ missing</span><span><i class="cx"></i>not in the fight</span><span>Click any square for details.</span></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
     gs.map(g=>`<th colspan="${g.bosses.length}">${esc(g.short)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
     gs.flatMap(g=>g.bosses).map(b=>`<th title="${esc(b.name)}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
   for(const p of ps){ let tot=0, n=0;
@@ -351,7 +398,7 @@ function renderGrades(){
     <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}</div></td>
     <td><div class="bar"><div style="width:${pct}%;background:${col}"></div></div><div class="who">${pct}%</div></td>
     <td class="num">${g.perBoss.toFixed(1)}</td>
-    <td>${g.usual.length?g.usual.map(u=>`<span class="chip miss">${esc(u.slot)} <span style="opacity:.7">${u.pct}% of fights</span></span>`).join(''):'<span class="who">Nothing regularly missing</span>'}</td></tr>`; }).join('');
+    <td>${g.usual.length?g.usual.map(u=>`<span class="chip miss">${esc(u.slot)}${u.pct!=null?` <span style="opacity:.7">${u.pct}% of fights</span>`:''}</span>`).join(''):'<span class="who">Nothing regularly missing</span>'}</td></tr>`; }).join('');
 }
 function spendAll(){
   const items={}; let total=0,count=0; const per=[];
