@@ -29,7 +29,7 @@
   const LEN = { Flask:120, Elixir:60, Juju:30, Drink:30 };
   const SPECIAL = { 'Rumsey Rum Black Label':15, "Kreeg's Stout Beatdown":15, 'Gordok Green Grog':15, 'Juju Might':10, 'Juju Ember':10, 'Juju Chill':10, 'Juju Escape':10, 'Juju Flurry':0.4, 'Noggenfogger Elixir':10, 'Elixir of Minor Force':30 };
   const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
-  const TANK = { 25780: 1, 71: 1, 9634: 1, 5487: 1 };
+  const TANK = { 25780: 1, 1239570: 1, 20423: 1, 71: 1, 9634: 1, 5487: 1 }; // Righteous Fury, Holy Shield, Seal of Fury, Defensive Stance, (Dire) Bear Form
 
   const INST = z => /Hyjal|Rootspire|Undergrove|Pinnacle of the Dream/.test(z || '') ? 'Hyjal Summit' : (z || '');
   try {
