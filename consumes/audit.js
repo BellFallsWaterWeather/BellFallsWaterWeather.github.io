@@ -26,7 +26,7 @@
     25120:['Lesser Mana Oil','Weapon'],25121:['Wizard Oil','Weapon'],25122:['Brilliant Wizard Oil','Weapon'],25123:['Brilliant Mana Oil','Weapon'],16138:['Dense Sharpening Stone','Weapon'],16622:['Dense Weightstone','Weapon'],22756:['Elemental Sharpening Stone','Weapon'],1302306:['Imbue Accuracy','Weapon'],1302310:['Imbue Precision','Weapon']
   };
   // buff length in minutes, used to estimate how many were drunk across the night
-  const LEN = { Flask:120, Elixir:60, Juju:30, Drink:30 };
+  const LEN = { Flask:120, Elixir:60, Juju:30, Drink:30, Weapon:30 };
   const SPECIAL = { 'Rumsey Rum Black Label':15, "Kreeg's Stout Beatdown":15, 'Gordok Green Grog':15, 'Juju Might':10, 'Juju Ember':10, 'Juju Chill':10, 'Juju Escape':10, 'Juju Flurry':0.4, 'Noggenfogger Elixir':10, 'Elixir of Minor Force':30 };
   const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
   const TANK = { 25780: 1, 1239570: 1, 20423: 1, 71: 1, 9634: 1, 5487: 1 }; // Righteous Fury, Holy Shield, Seal of Fury, Defensive Stance, (Dire) Bear Form
@@ -86,6 +86,29 @@
         if (BUFF.has(cat) && on && on.some(Boolean)) it.buff = { cat, on, pf };
         else if (!it.buff) it.est = Math.max(it.est, 1);
       }
+      // weapon oils/stones: read the temporary enchant from the gear panel at each boss pull (catches oil put on before logging)
+      const WT = { 'Sharpened +8': 'Dense Sharpening Stone', 'Weighted +8': 'Dense Weightstone', 'Critical +2%': 'Elemental Sharpening Stone' };
+      const wOn = {}; const wN = {};
+      for (let i = 0; i < pf.length; i++) {
+        const f = pf[i];
+        try {
+          const t = await fetch(`/reports/summary/${CODE}/${f.id}/${f.s}/${f.e}/${p.id}/0/Any/0/-1.0.-1.-1/0/0`).then(r => r.text());
+          const d = new DOMParser().parseFromString(t, 'text/html');
+          for (const r of d.querySelectorAll('tr')) {
+            if (r.children.length < 3 || !/^(Weapon|Off-Hand|Main Hand|Two-Hand|One-Hand)$/.test(r.children[1].innerText.trim())) continue;
+            for (const sp of r.lastElementChild.querySelectorAll('span')) {
+              const x = sp.innerText.trim(); const n = WT[x] || (/Oil$/.test(x) ? x : null); if (!n) continue;
+              (wOn[n] = wOn[n] || pf.map(() => false))[i] = true; wN[n] = Math.max(wN[n] || 0, (wN[n + '#' + i] = (wN[n + '#' + i] || 0) + 1));
+            }
+          }
+        } catch (e) {}
+      }
+      for (const [n, on] of Object.entries(wOn)) {
+        const it = add(n, 'Weapon'); const str = on.map(b => b ? 1 : 0).join('');
+        const prev = onMap[n]; onMap[n] = prev ? [...str].map((c, i) => (c === '1' || prev[i] === '1') ? '1' : '0').join('') : str;
+        up[n] = Math.round(on.filter(Boolean).length / pf.length * 100) / 100;
+        it.buff = { cat: 'Weapon', on, pf, mult: wN[n] };
+      }
       if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, S: g.S };
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
@@ -101,7 +124,7 @@
           x.buff.pf.forEach((f, i) => pts.push({ k, s: f.s, e: f.e, on: x.buff.on[i] })); }
         // a null marks a raid where the buff never showed; that breaks the run
         let runStart = null, runSeg = null, nextAt = 0;
-        const bump = (k) => { pl.segs[k].raw[n].est = (pl.segs[k].raw[n].est || 0) + 1; };
+        const bump = (k) => { const x = pl.segs[k].raw[n]; x.est = (x.est || 0) + ((x.buff && x.buff.mult) || 1); };
         for (const q of pts) {
           if (!q || !q.on) { runStart = null; continue; }
           if (runStart === null) { runStart = q.s; nextAt = q.s + len; bump(q.k); }
