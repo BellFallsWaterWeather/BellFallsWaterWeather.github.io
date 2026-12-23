@@ -63,7 +63,7 @@ tbody tr:hover{background:#1a1e27}
 .mx td{padding:0;border:0}
 .mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
 .cell{width:30px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer}
-.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.cell{position:relative}.cell sup{position:absolute;top:-4px;right:-3px;font-size:9px;background:#0d0f14;color:var(--mut);border-radius:6px;padding:0 3px;line-height:12px}.cx{border:1px dashed #262b35;cursor:default}
+.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.xrow{cursor:pointer}.xrow:hover{background:#ffffff08}.xrow:not(.open) .more,.xrow:not(.open) .xless,.xrow.open .xmore{display:none}.xmore,.xless{color:var(--gold);border:1px dashed #3a3f4b;background:transparent}.cell{position:relative}.cell sup{position:absolute;top:-4px;right:-3px;font-size:9px;background:#0d0f14;color:var(--mut);border-radius:6px;padding:0 3px;line-height:12px}.cx{border:1px dashed #262b35;cursor:default}
 .mx td.tot{padding-left:8px;color:var(--mut);font-size:13px;white-space:nowrap}
 .pcard{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
 .big{font-size:44px;font-weight:800;line-height:1}
@@ -478,8 +478,9 @@ function renderGold(){
   const S=spendAll(); const byCat={}; S.items.forEach(i=>byCat[i.cat]=(byCat[i.cat]||0)+i.total);
   document.getElementById('goldCards').innerHTML=Object.entries(CATNAME).filter(([c])=>byCat[c]!=null).map(([c,n])=>`<div class="card"><div class="k">${n}</div><div class="v" style="font-size:18px">${money(byCat[c])}</div></div>`).join('');
   const maxS=Math.max(1,...S.per.map(x=>x.s));
-  document.querySelector('#tSpend tbody').innerHTML=S.per.map(({p,s,list})=>`<tr><td style="white-space:nowrap">${pn(p)}</td><td class="num">${money(s)}<div class="bar" style="margin-top:4px"><div style="width:${s/maxS*100}%;background:var(--gold)"></div></div></td>
-    <td>${list.slice(0,4).map(([k,q,t])=>`<span class="chip plain">${icon(k)}${q}× ${esc(k)} <span class="who">${t?money(t):''}</span></span>`).join('')}</td></tr>`).join('');
+  const chip=([k,q,t],i)=>`<span class="chip plain${i>=4?' more':''}">${icon(k)}${q}× ${esc(k)} <span class="who">${t?money(t):'no price'}</span></span>`;
+  document.querySelector('#tSpend tbody').innerHTML=S.per.map(({p,s,list})=>`<tr class="xrow" onclick="if(!event.target.closest('.pname'))this.classList.toggle('open')"><td style="white-space:nowrap">${pn(p)}<div class="who">${list.length} item${list.length===1?'':'s'}</div></td><td class="num">${money(s)}<div class="bar" style="margin-top:4px"><div style="width:${s/maxS*100}%;background:var(--gold)"></div></div></td>
+    <td>${list.map(chip).join('')}${list.length>4?`<span class="chip xmore">+${list.length-4} more ▾</span><span class="chip xless">show less ▴</span>`:''}</td></tr>`).join('');
   document.querySelector('#tItems tbody').innerHTML=S.items.map(i=>`<tr><td style="white-space:nowrap">${icon(i.name)} ${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td><td class="num">${i.qty}</td><td class="num">${money(i.each)}</td><td class="num">${i.each==null?'—':money(i.total)}</td>
     <td class="who">${i.who.sort((a,b)=>b[1]-a[1]).map(([p,q])=>`<b style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
   document.getElementById('method').innerHTML=`Potions, runes, bombs, sappers, oils and stones are counted from every use in the log. Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls (flask 2 h, elixir 1 h, Firewater and juju 30 min, Rumsey 15 min). Oils and stones are also read from the gear panel at each boss pull (30 min each), so ones put on before logging still count.`;
