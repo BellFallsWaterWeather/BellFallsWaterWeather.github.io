@@ -31,10 +31,22 @@
   const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
   const TANK = { 25780: 1, 1239570: 1, 20423: 1, 71: 1, 9634: 1, 5487: 1 }; // Righteous Fury, Holy Shield, Seal of Fury, Defensive Stance, (Dire) Bear Form
 
+  // gentle fetch: one request at a time with a short gap; on 'Too Many Requests' wait and try again
+  let lastT = 0, chain = Promise.resolve(), pause = 0;
+  const tf = (url) => { const run = async () => {
+      for (let k = 0; k < 8; k++) {
+        const gap = 350 + pause - (Date.now() - lastT); if (gap > 0) await new Promise(z => setTimeout(z, gap));
+        lastT = Date.now(); const r = await tf(url);
+        if (r.status !== 429 && r.status < 500) { pause = Math.max(0, pause - 50); return r; }
+        pause = Math.min(3000, pause + 500); const wait = 15000 * (k + 1);
+        say('Warcraft Logs asked us to slow down — waiting ' + Math.round(wait / 1000) + ' s…'); await new Promise(z => setTimeout(z, wait));
+      }
+      throw new Error('Warcraft Logs is limiting requests right now. Try again in 15 minutes.'); };
+    const p = chain.then(run, run); chain = p.catch(() => {}); return p; };
   const INST = z => /Hyjal|Rootspire|Undergrove|Pinnacle of the Dream/.test(z || '') ? 'Hyjal Summit' : (z || '');
   try {
     say('Reading report <b>' + CODE + '</b>…');
-    const fp = await fetch(`/reports/fights-and-participants/${CODE}/0?lang=en&`).then(r => r.json());
+    const fp = await tf(`/reports/fights-and-participants/${CODE}/0?lang=en&`).then(r => r.json());
     const players = fp.friendlies.filter(f => !['Pet', 'NPC'].includes(f.type));
     // split the log into raids (contiguous runs of fights in the same instance)
     const segs = []; let last = null;
@@ -56,13 +68,13 @@
     const one = async ({ p, g, pf }) => {
       const items = {}; const up = {}; const onMap = {}; const { S, E } = g;
       const add = (n, c) => { cats[n] = c; return items[n] = items[n] || { casts: 0, est: 0 }; };
-      const ct = await fetch(`/reports/table/casts/${CODE}/0/${S}/${E}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
+      const ct = await tf(`/reports/table/casts/${CODE}/0/${S}/${E}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
       const cd = new DOMParser().parseFromString(ct, 'text/html');
       for (const r of cd.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
         const id = r.id.split('-')[3]; if (!M[id]) continue;
         ico(r, M[id][0]); add(M[id][0], M[id][1]).casts += parseInt(r.children[1].innerText.replace(/,/g, '')) || 0;
       }
-      const at = await fetch(`/reports/auras/${CODE}/0/${S}/${E}/buffs/0/${p.id}/0/0/0/source/0/-1.0.-1.-1/0/Any/Any/0`).then(r => r.text());
+      const at = await tf(`/reports/auras/${CODE}/0/${S}/${E}/buffs/0/${p.id}/0/0/0/source/0/-1.0.-1.-1/0/Any/Any/0`).then(r => r.text());
       const ad = new DOMParser().parseFromString(at, 'text/html');
       for (const r of ad.querySelectorAll('table[id^="main-table-"] tbody > tr')) {
         const a = r.querySelector('[onload*="setAbilityFilter("]'); if (!a) continue;
@@ -100,7 +112,7 @@
       for (let i = 0; i < pf.length; i++) {
         const f = pf[i];
         try {
-          const t = await fetch(`/reports/summary/${CODE}/${f.id}/${f.s}/${f.e}/${p.id}/0/Any/0/-1.0.-1.-1/0/0`).then(r => r.text());
+          const t = await tf(`/reports/summary/${CODE}/${f.id}/${f.s}/${f.e}/${p.id}/0/Any/0/-1.0.-1.-1/0/0`).then(r => r.text());
           const d = new DOMParser().parseFromString(t, 'text/html');
           const gg = [];
           for (const r of d.querySelectorAll('tr')) { // gear + permanent enchants (kept from their last boss pull)
@@ -120,7 +132,7 @@
           }
         } catch (e) {}
         try { // potions, runes and bombs used in this pull (incl. a pre-pot up to 20 s before)
-          const t = await fetch(`/reports/table/casts/${CODE}/0/${f.s - 20000}/${f.e}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
+          const t = await tf(`/reports/table/casts/${CODE}/0/${f.s - 20000}/${f.e}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
           const d = new DOMParser().parseFromString(t, 'text/html');
           for (const r of d.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
             const id = r.id.split('-')[3]; if (!M[id] || !['Potion', 'Engineering'].includes(M[id][1])) continue;
@@ -139,7 +151,7 @@
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
     let done = 0; const queue = jobs.slice();
-    await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
+    await Promise.all([0, 1].map(async () => { while (queue.length) await one(queue.shift()); }));
     // buffs: count applications across the whole log so one flask that lasts from one raid into the next is counted once
     for (const pl of Object.values(byP)) {
       const segList = Object.entries(pl.segs).sort((x, y) => x[1].S - y[1].S);
@@ -168,7 +180,7 @@
       if (!pl.gs) continue; pl.gear = Object.values(pl.gs).map(c => JSON.parse(Object.entries(c).sort((a, b) => b[1] - a[1])[0][0])); delete pl.gs; }
     say('Checking deaths…');
     for (const [bid, b] of Object.entries(bossInfo)) { const f = segs.flatMap(g => g.bosses).find(x => CODE + ':' + x.id === bid); if (!f) continue;
-      try { const j = await fetch(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
+      try { const j = await tf(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
     const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
