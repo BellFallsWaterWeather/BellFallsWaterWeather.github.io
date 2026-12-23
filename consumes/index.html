@@ -6,163 +6,163 @@
 <title>Raid Consume Audit · WoW Forever</title>
 <style>
 :root{--bg:#0e1014;--panel:#161920;--panel2:#1c2029;--line:#2a2f3a;--text:#e8e6e3;--mut:#9aa3b2;--gold:#f0c94a;--silver:#c9d1dc;--copper:#d38b52;
---Flask:#b07cff;--Elixir:#5fb7ff;--Juju:#7bd88f;--Drink:#e6a25a;--Potion:#ff6f7d;--Engineering:#f0c94a;--Weapon:#9aa3b2}
+--ok:#7bd88f;--okbg:#1d3524;--warn:#f0c94a;--warnbg:#3d3420;--bad:#ff7b86;--badbg:#45202a;
+--Flask:#b07cff;--Elixir:#5fb7ff;--Juju:#7bd88f;--Drink:#e6a25a;--Potion:#ff6f7d;--Engineering:#f0c94a;--Weapon:#9aa3b2;--Food:#e6a25a}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(1200px 600px at 70% -200px,#1d2333 0,transparent 70%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:28px;margin:0;letter-spacing:.2px}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 70px}
+h1{font-size:28px;margin:0}
 h1 span{color:var(--gold)}
-.sub{color:var(--mut);margin:4px 0 22px}
-h2{font-size:18px;margin:34px 0 12px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:19px;margin:36px 0 6px}
+.lead{color:var(--mut);margin:2px 0 14px;font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 input[type=text]{flex:1;min-width:240px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 13px;font-size:15px}
-button,.btn{background:var(--gold);color:#14161c;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;text-decoration:none;font-size:14px;display:inline-block}
+button,.btn{background:var(--gold);color:#14161c;border:0;border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer;text-decoration:none;font-size:14px;display:inline-block}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 .bm{background:linear-gradient(180deg,#ffd862,#e0b437);cursor:grab}
-.steps{margin:12px 0 0;padding-left:20px;color:var(--mut)}
-.steps b{color:var(--text)}
-.msg{margin-top:10px;color:var(--mut);font-size:14px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+details.how summary{cursor:pointer;color:var(--mut);font-size:14px}
+.steps{margin:10px 0 0;padding-left:20px;color:var(--mut)} .steps b{color:var(--text)}
+.msg{margin-top:8px;color:var(--mut);font-size:14px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .card .k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-.card .v{font-size:22px;font-weight:700;margin-top:4px}
-.card .v small{font-size:13px;font-weight:500;color:var(--mut)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.card .v{font-size:22px;font-weight:700;margin-top:3px}
+.card .s{color:var(--mut);font-size:13px}
 .money .g{color:var(--gold)}.money .s{color:var(--silver)}.money .c{color:var(--copper)}
 .money i{font-style:normal;opacity:.75;font-size:.85em;margin-left:1px}
+.pickers{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0 14px}
+.pickers label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;min-width:220px}
 table{width:100%;border-collapse:collapse}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none;white-space:nowrap}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
 td.num,th.num{text-align:right;white-space:nowrap}
 tbody tr:hover{background:#1a1e27}
-.who{color:var(--mut);font-size:13px}
-.who b{font-weight:600}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;background:var(--panel2);color:var(--text)}
-.chip.off{opacity:.38}
-.bar{height:6px;border-radius:3px;background:var(--gold);opacity:.8}
-.pl summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line)}
-.pl summary::-webkit-details-marker{display:none}
-.pl summary:hover{background:#1a1e27}
-.pl .name{font-weight:700}
-.pl .cls{color:var(--mut);font-weight:400;font-size:13px;margin-left:6px}
-.pl .items{padding:6px 12px 14px 28px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 18px;font-size:14px}
-.pl .items div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #262b35;padding:3px 0}
-.na{color:#ff9a9a;font-size:12px}
-.note{color:var(--mut);font-size:13px;margin-top:10px}
-.hide{display:none}
-.toprow{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap}
-.src{color:var(--mut);font-size:13px}
-.src a{color:var(--gold)}
 .scroll{overflow-x:auto}
+.who{color:var(--mut);font-size:13px}
+.pname{font-weight:700;cursor:pointer}
+.pname:hover{text-decoration:underline}
+.ico{width:24px;height:24px;border-radius:5px;vertical-align:middle;border:1px solid #000;box-shadow:0 0 0 1px #3a3f4b}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 9px 3px 4px;margin:2px 4px 2px 0;font-size:13px;white-space:nowrap}
+.chip.ok{background:var(--okbg);color:#cfeed6}
+.chip.miss{background:var(--badbg);color:#ffd0d4;padding-left:9px}
+.chip.miss:before{content:'✗';font-weight:800;color:var(--bad)}
+.chip.ok .ico{width:20px;height:20px}
+.chip.plain{background:var(--panel2);color:var(--text)}
 .grade{display:inline-block;min-width:38px;text-align:center;font-weight:800;border-radius:8px;padding:3px 8px;font-size:15px}
 .gA{background:#1f3b26;color:#7bd88f}.gB{background:#203247;color:#5fb7ff}.gC{background:#3d3420;color:#f0c94a}.gD{background:#45291c;color:#e6a25a}.gF{background:#4a1f25;color:#ff6f7d}
-.meter{height:6px;border-radius:3px;background:#2a2f3a;overflow:hidden;min-width:70px}.meter div{height:100%;background:var(--gold)}
-.tips{color:var(--mut);font-size:13px}
-.rubric{color:var(--mut);font-size:13px;margin:0 0 10px}
-.ico{width:22px;height:22px;border-radius:5px;vertical-align:middle;margin-right:7px;border:1px solid #000;box-shadow:0 0 0 1px #3a3f4b}
-.load{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 16px 14px}
-.slot{position:relative;width:46px;height:46px;border-radius:8px;border:1px solid #000;box-shadow:0 0 0 1px #3a3f4b;background:#222 center/cover}
-.slot b{position:absolute;right:2px;bottom:0;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000;color:#fff}
-.slot.miss{filter:grayscale(1);opacity:.35}
-.slot.miss:after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff6f7d;font-size:26px;font-weight:800;text-shadow:0 0 4px #000}
-.slot .dotc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#ddd;text-align:center;line-height:1.1;padding:2px}
-.mx{border-collapse:separate;border-spacing:3px}
-.mx th{font-size:11px;text-transform:none;letter-spacing:0;color:var(--mut);padding:2px;vertical-align:bottom;height:120px;cursor:default}
+.bar{height:8px;border-radius:4px;background:#2a2f3a;overflow:hidden;min-width:90px}.bar div{height:100%;border-radius:4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin:6px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:4px}
+.mx{border-collapse:separate;border-spacing:3px;width:auto}
+.mx th{font-size:11px;text-transform:none;letter-spacing:0;color:var(--mut);padding:2px;vertical-align:bottom;height:118px;border:0}
 .mx th div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;margin:0 auto}
-.mx tr.rh th{height:auto}
-.mx th.raid{height:auto;text-align:center;color:var(--text);font-size:12px;border-bottom:1px solid var(--line)}
+.mx tr.rh th{height:auto;text-align:center;color:var(--text);font-size:12px;border-bottom:1px solid var(--line)}
 .mx td{padding:0;border:0}
 .mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
 .cell{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer}
-.c0{background:#1f3b26;color:#7bd88f}.c1{background:#4a3d1c;color:#f0c94a}.c2{background:#4a1f25;color:#ff8a95}.cx{background:transparent;cursor:default}
-.cell.sel{outline:2px solid #fff}
+.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cx{border:1px dashed #262b35;cursor:default}
 .mx td.tot{padding-left:8px;color:var(--mut);font-size:13px;white-space:nowrap}
-.mx tfoot td{color:var(--mut);font-size:11px;text-align:center}
-#fdetail{margin-top:12px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin:4px 0 10px}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{display:inline-block;width:16px;height:16px;border-radius:4px}
-@media(max-width:640px){.pl summary{grid-template-columns:1fr auto}.pl summary .cnt{display:none}h1{font-size:23px}}
+.pcard{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.big{font-size:44px;font-weight:800;line-height:1}
+.checklist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.slotbox{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 6px;font-size:13px}
+.slotbox b{display:block;font-size:13px}
+.slotbox span{color:var(--mut);font-size:12px}
+.hide{display:none}
+details.gold>summary{cursor:pointer;font-size:19px;font-weight:700;margin:36px 0 6px;list-style:none}
+details.gold>summary::-webkit-details-marker{display:none}
+details.gold>summary:before{content:'▸ ';color:var(--mut)}
+details.gold[open]>summary:before{content:'▾ '}
+.na{color:#ff9a9a;font-size:12px}
+.note{color:var(--mut);font-size:13px;margin-top:10px}
+@media(max-width:640px){h1{font-size:23px}select{min-width:0;width:100%}.pickers label{flex:1 1 100%}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Raid <span>Consume Audit</span></h1>
-  <div class="sub">Flasks, elixirs, juju, potions, bombs and sappers from any WoW Forever Warcraft Logs report, priced from the auction house.</div>
+  <div class="lead">What everyone drank, ate and used in a WoW Forever raid, checked against what the top players of each spec use.</div>
 
-  <div class="panel" id="start">
+  <div class="panel">
     <div class="row">
-      <input type="text" id="link" placeholder="Paste a Warcraft Logs link, e.g. https://forever.warcraftlogs.com/reports/…">
+      <input type="text" id="link" placeholder="Paste a Warcraft Logs link…">
       <button id="go">Audit log</button>
     </div>
     <div class="msg" id="msg"></div>
-    <ol class="steps">
-      <li><b>One-time setup:</b> drag this button to your bookmarks bar → <a class="btn bm" id="bmk" href="#">Consume Audit</a></li>
-      <li>Open any log on <b>forever.warcraftlogs.com</b> (or paste the link above and press Audit log).</li>
-      <li>Click the <b>Consume Audit</b> bookmark while the log is open. When it finishes, press <b>Open priced audit</b>.</li>
-    </ol>
+    <details class="how" style="margin-top:8px"><summary>How to audit a new log</summary>
+      <ol class="steps">
+        <li><b>One time:</b> drag this button to your bookmarks bar → <a class="btn bm" id="bmk" href="#">Consume Audit</a></li>
+        <li>Open the log on <b>forever.warcraftlogs.com</b> and click the bookmark. When it's done, press <b>Open priced audit</b>.</li>
+        <li>Two logs for the same night (for example two 10-man groups)? On the first audit press <b>Merge another log</b>, then open the second log, click the bookmark and press <b>Merge into saved audit</b>. Raids already counted for a player are skipped.</li>
+      </ol>
+    </details>
   </div>
 
   <div id="report" class="hide">
-    <div class="toprow">
-      <div>
-        <h2 id="rTitle" style="margin-bottom:2px"></h2>
-        <div class="src" id="rSrc"></div>
-      </div>
-      <div class="row"><a class="btn ghost" id="mergeBtn" href="#">Merge another log</a><a class="btn ghost" id="share" href="#">Copy share link</a><a class="btn ghost" id="csv" href="#">Download CSV</a></div>
+    <div class="row" style="justify-content:space-between;margin-top:22px">
+      <div><div style="font-size:21px;font-weight:700" id="rTitle"></div><div class="who" id="rSrc"></div></div>
+      <div class="row"><a class="btn ghost" id="mergeBtn" href="#">Merge another log</a><a class="btn ghost" id="share" href="#">Copy share link</a></div>
     </div>
     <div class="msg" id="msg2"></div>
-    <div class="cards" id="cards" style="margin-top:16px"></div>
+    <div class="hero" id="hero"></div>
+
+    <h2>Buff check</h2>
+    <div class="lead">Each spec has a checklist: the buffs that at least half of the top 10 players of that spec had up (<span id="benchSrc"></span>). Pick a raid, a fight or a player to see exactly what was up and what was missing.</div>
+    <div class="pickers">
+      <label>Raid<select id="selRaid"></select></label>
+      <label>Fight<select id="selFight"></select></label>
+      <label>Player<select id="selPlayer"></select></label>
+    </div>
+    <div class="panel" id="view"></div>
 
     <h2>Grades</h2>
-    <div class="rubric">Graded on boss pulls by role: flask uptime (30), elixir / juju / drink buffs kept up (30), combat potions, runes and sappers per boss (25), weapon oil or stone (7, hunters exempt), and bombs, protection potions, Stoneshield or Gift of Arthas (8). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below.</div>
-    <div class="panel scroll" style="padding:4px 8px">
-      <table id="tGrades"><thead><tr><th>Player</th><th>Role</th><th class="num">Grade</th><th>Flask</th><th>Buffs</th><th class="num">Pots &amp; sappers / boss</th><th>Extras</th><th>What to fix</th></tr></thead><tbody></tbody></table>
-    </div>
+    <div class="lead">Score out of 100: <b>75</b> for how much of their spec's checklist they had up on boss pulls, <b>25</b> for potions, runes and sappers used (about one per boss is full marks). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below. Click a name to see their fights.</div>
+    <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th>Checklist up</th><th class="num">Pots &amp; sappers / boss</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
 
-    <h2>Fight by fight</h2>
-    <div class="rubric">Each player's usual buffs are the flask, elixirs, juju and drinks they kept up on most bosses. A square shows how many of those were missing on that pull. Click a square to see what was missing.</div>
-    <div class="legend"><span><i class="c0"></i>all up</span><span><i class="c1"></i>1 missing</span><span><i class="c2"></i>2+ missing</span><span><i style="border:1px dashed #3a3f4b"></i>not in the fight</span></div>
-    <div class="panel scroll" style="padding:10px"><table class="mx" id="mx"></table><div id="fdetail"></div></div>
-
-    <h2>By consumable</h2>
-    <div class="chips" id="chips"></div>
-    <div class="panel scroll" style="padding:4px 8px">
-      <table id="tItems"><thead><tr>
-        <th data-k="name">Consumable</th><th data-k="qty" class="num">Used</th><th data-k="each" class="num">Price each</th><th data-k="total" class="num">Total</th><th>Used by</th>
-      </tr></thead><tbody></tbody></table>
-    </div>
-
-    <h2>By player</h2>
-    <div class="panel" style="padding:0" id="players"></div>
-
-    <div class="note" id="method"></div>
+    <details class="gold" id="goldBox"><summary>Gold spent</summary>
+      <div class="lead">Priced at the lowest auction house buyout. Flasks, elixirs, juju and drinks taken before the log started are estimated from how long the buff was up.</div>
+      <div class="hero" id="goldCards" style="margin-top:6px"></div>
+      <h2 style="font-size:16px">By player</h2>
+      <div class="panel scroll" style="padding:4px 8px"><table id="tSpend"><thead><tr><th>Player</th><th class="num">Spent</th><th>Biggest items</th></tr></thead><tbody></tbody></table></div>
+      <h2 style="font-size:16px">By consumable</h2>
+      <div class="panel scroll" style="padding:4px 8px"><table id="tItems"><thead><tr><th>Consumable</th><th class="num">Used</th><th class="num">Each</th><th class="num">Total</th><th>Used by</th></tr></thead><tbody></tbody></table></div>
+      <div class="note" id="method"></div>
+      <details style="margin-top:14px"><summary class="who" style="cursor:pointer" id="pSum">Price list</summary>
+        <div class="scroll"><table id="tPrices" style="margin-top:8px"><thead><tr><th>Item</th><th class="num">Price</th><th>Note</th></tr></thead><tbody></tbody></table></div>
+      </details>
+    </details>
   </div>
-
-  <h2>Prices used</h2>
-  <details class="panel"><summary style="cursor:pointer" id="pSum">Price list</summary>
-    <div class="scroll"><table id="tPrices" style="margin-top:10px"><thead><tr><th>Item</th><th class="num">Price</th><th>Note</th></tr></thead><tbody></tbody></table></div>
-  </details>
 </div>
 <script>
 const SITE='https://bellfallswaterweather.github.io/consumes/';
+const ICONBASE='https://assets.rpglogs.com/img/warcraft/abilities/';
 const CLS={Druid:'#FF7C0A',Hunter:'#AAD372',Mage:'#3FC7EB',Paladin:'#F48CBA',Priest:'#FFFFFF',Rogue:'#FFF468',Shaman:'#0070DD',Warlock:'#8788EE',Warrior:'#C69B6D'};
-const CATS=['Flask','Elixir','Juju','Drink','Potion','Engineering','Weapon'];
 const CATNAME={Flask:'Flasks',Elixir:'Elixirs',Juju:'Juju',Drink:'Drinks',Potion:'Potions & runes',Engineering:'Bombs & sappers',Weapon:'Oils & stones'};
-let PRICES={prices:{},notes:{}}, REP=null, offCats=new Set(), sortK='total', sortDir=-1;
+// which "slot" a consumable fills; two items in the same slot don't stack, so either one counts
+const SLOT={'Elixir of Greater Strength':'Strength','Juju Power':'Strength','Winterfall Firewater':'Attack power','Juju Might':'Attack power',
+ 'Elixir of the Mongoose':'Agility & crit','Greater Arcane Elixir':'Spell power','Arcane Elixir':'Spell power','Elixir of Firepower':'Fire power',
+ 'Elixir of Shadow Power':'Shadow power','Elixir of Nature Power':'Nature power','Elixir of Holy Power':'Holy power','Elixir of the Phalanx':'Armor',
+ 'Elixir of Superior Defense':'Armor','Elixir of Greater Fortitude':'Health','Greater Mageblood Elixir':'Mana regen','Lesser Mageblood Elixir':'Mana regen',
+ "Greater Cleric's Elixir":'Healing power','Elixir of Greater Intellect':'Intellect','Juju Guile':'Intellect',"Troll's Blood Elixir":'Health regen',
+ 'Elixir of Wicked Regeneration':'Health regen','Gift of Arthas':'Gift of Arthas','Rumsey Rum Black Label':'Drink',"Kreeg's Stout Beatdown":'Drink',
+ 'Gordok Green Grog':'Drink','Well Fed':'Food','Major Spellblasting Potion':'Combat potion','Superior Spellblasting Potion':'Combat potion',
+ 'Mighty Rage Potion':'Combat potion','Major Frenzy Potion':'Combat potion','Greater Stoneshield Potion':'Combat potion','Potion of Elemental Purging':'Combat potion',
+ 'Potion of Beast Slaying':'Combat potion'};
+const slotOf=n=>/^Flask of /.test(n)?'Flask':SLOT[n]||null;
+const SLOTORDER=['Flask','Food','Drink','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
+let PRICES={prices:{},notes:{}}, BENCH={specs:{}}, REP=null, P=[], GROUPS=[], BOSSES=[];
 
 document.getElementById('bmk').href="javascript:(()=>{var s=document.createElement('script');s.src='"+SITE+"audit.js?v='+Date.now();document.body.appendChild(s)})()";
 document.getElementById('bmk').onclick=e=>{e.preventDefault();say('Drag the button to your bookmarks bar instead of clicking it here.');};
-
 function say(t){document.getElementById('msg').textContent=t;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(c){ if(c===undefined) return '<span class="na">no price yet</span>'; if(c==null) return '<span class="na">not on AH</span>'; c=Math.round(c); const g=Math.floor(c/10000), s=Math.floor(c%10000/100), cc=c%100;
   let h=''; if(g) h+=`<span class="g">${g.toLocaleString()}<i>g</i></span> `; if(g||s) h+=`<span class="s">${s}<i>s</i></span> `; if(!g) h+=`<span class="c">${cc}<i>c</i></span>`; return `<span class="money">${h.trim()}</span>`;}
-function plain(c){ if(c==null) return ''; c=Math.round(c); return (c/10000).toFixed(2); }
 function price(n){ return (n in (PRICES.prices||{}))?PRICES.prices[n]:undefined; }
-
+function icon(n){ const f=(REP.icons||{})[n]; return f?`<img class="ico" src="${ICONBASE}${esc(f)}" alt="" title="${esc(n)}">`:''; }
 function codeFrom(s){ const m=String(s).match(/reports\/([A-Za-z0-9]{8,})/)||String(s).match(/^([A-Za-z0-9]{12,})$/); return m?m[1]:null; }
 
 document.getElementById('go').onclick=async()=>{
@@ -174,211 +174,203 @@ document.getElementById('go').onclick=async()=>{
   window.open('https://forever.warcraftlogs.com/reports/'+code,'_blank');
 };
 
+// ---------- data ----------
+function flat(p){
+  if(!p.segs) return {...p,fights:{}};
+  const items={}; let bosses=0; const fights={};
+  for(const g of Object.values(p.segs)){ bosses+=g.bosses||0;
+    for(const [k,q] of Object.entries(g.items)) items[k]=(items[k]||0)+q;
+    (g.pb||[]).forEach((bid,i)=>{ const on={}; for(const [k,str] of Object.entries(g.on||{})) if(str[i]==='1') on[k]=true; fights[bid]=on; }); }
+  return {...p,items,bosses,fights};
+}
+function roleOf(p){
+  const k=p.cls+'-'+(p.spec||'');
+  if(['Paladin-Protection','Warrior-Protection','Druid-Guardian'].includes(k)) return 'Tank';
+  if(['Paladin-Holy','Priest-Holy','Priest-Discipline','Druid-Restoration','Shaman-Restoration'].includes(k)) return 'Healer';
+  if(p.spec) return ['Mage','Warlock'].includes(p.cls)||/Shadow|Balance|Elemental/.test(p.spec)?'Caster':'Physical';
+  const h=n=>p.items[n]!=null, upAll=n=>Object.values(p.fights).filter(f=>f[n]).length/Math.max(1,Object.keys(p.fights).length);
+  if(h('Flask of the Titans')&&h('Greater Stoneshield Potion')) return 'Tank';
+  if(['Paladin','Warrior','Druid'].includes(p.cls)&&upAll('Elixir of the Phalanx')>=0.5&&(p.cls!=='Druid'||!h('Greater Arcane Elixir'))) return 'Tank';
+  if(h('Flask of Distilled Wisdom')||h("Greater Cleric's Elixir")) return 'Healer';
+  if(h('Greater Arcane Elixir')||h('Flask of Supreme Power')) return 'Caster';
+  return 'Physical';
+}
+function specOf(p){
+  if(p.spec) return p.spec;
+  const r=roleOf(p), c=p.cls, has=n=>p.items[n]!=null;
+  const m={Tank:{Paladin:'Protection',Warrior:'Protection',Druid:'Guardian'},Healer:{Paladin:'Holy',Priest:'Holy',Druid:'Restoration',Shaman:'Restoration'},
+    Caster:{Druid:'Balance',Shaman:'Elemental',Priest:'Shadow',Mage:'Fire',Warlock:'Affliction'},Physical:{Warrior:'Fury',Druid:'Feral',Shaman:'Enhancement',Rogue:'Subtlety',Hunter:'Marksmanship',Paladin:'Retribution'}};
+  return (m[r]||{})[c]||'';
+}
+function checklist(p){
+  const b=BENCH.specs[p.cls+'-'+p.specX]; if(!b) return [];
+  const bySlot={};
+  for(const [n,c] of Object.entries(b.items)){ const s=slotOf(n); if(!s) continue; (bySlot[s]=bySlot[s]||[]).push([n,c]); }
+  const out=[];
+  for(const [s,list] of Object.entries(bySlot)){ list.sort((x,y)=>y[1]-x[1]); const share=Math.min(b.n,list.reduce((a,x)=>a+x[1],0))/b.n;
+    if(share>=0.5) out.push({slot:s,share,top:list[0][0],alts:list.map(x=>x[0]),n:b.n,cnt:Math.min(b.n,list.reduce((a,x)=>a+x[1],0))}); }
+  return out.sort((a,b)=>SLOTORDER.indexOf(a.slot)-SLOTORDER.indexOf(b.slot));
+}
+function checkFight(p,bid){
+  const on=p.fights[bid]; if(!on) return null;
+  const upSlots=new Set(Object.keys(on).map(slotOf).filter(Boolean));
+  const miss=p.cl.filter(c=>!upSlots.has(c.slot)), hit=p.cl.filter(c=>upSlots.has(c.slot));
+  return {on,miss,hit};
+}
+function grade(p){
+  const fights=Object.keys(p.fights); let tot=0,n=0; const missCount={};
+  for(const bid of fights){ const c=checkFight(p,bid); if(!c||!p.cl.length) continue; tot+=c.hit.length/p.cl.length; n++; c.miss.forEach(m=>missCount[m.slot]=(missCount[m.slot]||0)+1); }
+  const match=n?tot/n:0;
+  const pots=Object.keys(p.items).filter(k=>(REP.cats[k]==='Potion'&&!/Protection Potion|Magic Resistance/.test(k))||/Goblin Sapper Charge|The Big One/.test(k)).reduce((s,k)=>s+p.items[k],0);
+  const perBoss=pots/Math.max(1,p.bosses||0);
+  const score=Math.round(75*match+25*Math.min(1,perBoss));
+  const L=score>=95?'A+':score>=88?'A':score>=75?'B':score>=60?'C':score>=45?'D':'F';
+  const usual=Object.entries(missCount).filter(([,c])=>c/Math.max(1,n)>=0.3).sort((a,b)=>b[1]-a[1]).map(([s,c])=>({slot:s,pct:Math.round(c/n*100)}));
+  return {match,perBoss,score,L,usual,n};
+}
+function buildGroups(){
+  const used=new Set(); P.forEach(p=>Object.keys(p.fights).forEach(b=>used.add(b)));
+  const order=[...(REP.merged||[REP.code])];
+  BOSSES=Object.entries(REP.bossInfo||{}).filter(([k])=>used.has(k)).map(([k,b])=>({id:k,...b,log:k.split(':')[0]}))
+    .sort((x,y)=>order.indexOf(x.log)-order.indexOf(y.log)||x.t-y.t);
+  GROUPS=[]; for(const b of BOSSES){ const key=b.raid+'|'+b.log; let g=GROUPS[GROUPS.length-1]; if(!g||g.key!==key){ g={key,raid:b.raid,bosses:[]}; GROUPS.push(g);} g.bosses.push(b); b.g=g; }
+  const seen={}; GROUPS.forEach(g=>{ seen[g.raid]=(seen[g.raid]||0)+1; g.idx=seen[g.raid]; });
+  GROUPS.forEach(g=>{ g.label=g.raid+(seen[g.raid]>1?` (group ${g.idx}: ${groupNames(g)})`:''); g.short=g.raid+(seen[g.raid]>1?` · group ${g.idx}`:''); });
+}
+function groupNames(g){ const ids=new Set(g.bosses.map(b=>b.id)); const ps=P.filter(p=>Object.keys(p.fights).some(b=>ids.has(b))); return ps.slice(0,3).map(p=>p.name.split(' ')[0]).join(', ')+(ps.length>3?'…':''); }
+
+// ---------- boot ----------
 async function boot(){
   try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
-  renderPrices();
+  try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
   const h=location.hash.match(/#([dm])=(.+)$/); const q=new URLSearchParams(location.search).get('r');
-  const dec=x=>JSON.parse(decodeURIComponent(escape(atob(x))));
-  let note='';
+  const dec=x=>JSON.parse(decodeURIComponent(escape(atob(x)))); let note='';
   if(h){ try{ const got=dec(h[2]);
       if(h[1]==='m'){ let base=null; try{ base=JSON.parse(localStorage.getItem('cauBase')||'null'); }catch(e){}
         if(base){ const r=mergeReps(base,got); REP=r.rep; note=r.note; try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(e){}
           history.replaceState(null,'',location.pathname+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))))); }
-        else { REP=got; note='There was no saved audit to merge into, so this log is shown on its own. Open the first log\'s audit, press “Merge another log”, then merge this one again.'; } }
-      else REP=got;
-    }catch(e){ say('Couldn\'t read that audit link.'); } }
+        else { REP=got; note='There was no saved audit to merge into, so this log is shown on its own.'; } }
+      else REP=got; }catch(e){ say('Couldn\'t read that audit link.'); } }
   else if(q){ const r=await fetch('reports/'+q+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) REP=await r.json(); }
   if(REP){ render(); if(note) document.getElementById('msg2').textContent=note; }
-}
-
-
-// v2 reports keep each player's numbers per raid (segs); flatten them for display
-function flat(p){
-  if(!p.segs) return p;
-  const items={}, w={}; let bosses=0;
-  for(const g of Object.values(p.segs)){ bosses+=g.bosses||0;
-    for(const [k,q] of Object.entries(g.items)) items[k]=(items[k]||0)+q; }
-  const up={};
-  for(const g of Object.values(p.segs)) for(const k of Object.keys(g.items)) if(!(k in up)){
-    let num=0,den=0; for(const h of Object.values(p.segs)){ const b=h.bosses||0; num+=((h.up||{})[k]||0)*b; den+=b; }
-    if(Object.values(p.segs).some(h=>(h.up||{})[k]!=null)) up[k]=den?Math.round(num/den*100)/100:0; }
-  const fights={};
-  for(const g of Object.values(p.segs)) (g.pb||[]).forEach((bid,i)=>{ const on={}; for(const [k,str] of Object.entries(g.on||{})) on[k]=str[i]==='1'; fights[bid]=on; });
-  return {...p,items,up,bosses,fights};
-}
-const ICONBASE='https://assets.rpglogs.com/img/warcraft/abilities/';
-function icon(n,cls='ico'){ const f=(REP.icons||{})[n]; return f?`<img class="${cls}" src="${ICONBASE}${esc(f)}" alt="">`:`<span class="dot" style="background:var(--${REP.cats[n]||'Potion'})"></span>`; }
-function kitOf(p){ return Object.keys(p.items).filter(n=>['Flask','Elixir','Juju','Drink'].includes(REP.cats[n])&&(p.up||{})[n]>=0.5&&!/Minor Force/.test(n)); }
-let SEL=null;
-function renderMatrix(){
-  const ps=REP.players.map(flat).filter(p=>p.fights&&Object.keys(p.fights).length);
-  const el=document.getElementById('mx');
-  if(!ps.length){ el.innerHTML='<tr><td class="who">Fight-by-fight data needs an audit made with the current bookmarklet.</td></tr>'; return; }
-  const used=new Set(); ps.forEach(p=>Object.keys(p.fights).forEach(b=>used.add(b)));
-  const order=[...(REP.merged||[REP.code])];
-  const B=Object.entries(REP.bossInfo||{}).filter(([k])=>used.has(k)).sort((x,y)=>order.indexOf(x[0].split(':')[0])-order.indexOf(y[0].split(':')[0])||x[1].t-y[1].t);
-  const groups=[]; for(const [k,b] of B){ const key=b.raid+'|'+k.split(':')[0]; if(!groups.length||groups[groups.length-1].key!==key) groups.push({key,raid:b.raid,n:0}); groups[groups.length-1].n++; }
-  const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
-  ps.sort((a,b)=>(roleOrder[roleOf(a)]-roleOrder[roleOf(b)])||a.name.localeCompare(b.name));
-  const miss=(p,k)=>{ const on=p.fights[k]; if(!on) return null; return kitOf(p).filter(n=>!on[n]); };
-  const seen={}; groups.forEach(g=>{ seen[g.raid]=(seen[g.raid]||0)+1; g.idx=seen[g.raid]; });
-  const label=g=>esc(g.raid)+(seen[g.raid]>1?` · group ${g.idx}`:'');
-  let h='<thead><tr class="rh"><th></th>'+groups.map(g=>`<th class="raid" colspan="${g.n}">${label(g)}</th>`).join('')+'<th></th></tr><tr><th></th>'+B.map(([k,b])=>`<th title="${esc(b.name)}${b.kill?'':' (wipe)'}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
-  for(const p of ps){ let tot=0;
-    h+=`<tr><td class="nm" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</td>`+B.map(([k,b])=>{ const m=miss(p,k); if(m===null) return '<td><div class="cell cx" style="border:1px dashed #262b35"></div></td>'; tot+=m.length;
-      const c=m.length===0?'c0':m.length===1?'c1':'c2'; const sel=SEL&&SEL[0]===p.name&&SEL[1]===k?' sel':'';
-      return `<td><div class="cell ${c}${sel}" data-p="${esc(p.name)}" data-b="${esc(k)}" title="${esc(b.name)}: ${m.length?'missing '+esc(m.join(', ')):'everything up'}">${m.length?m.length:'✓'}</div></td>`; }).join('')+`<td class="tot">${tot?tot+' missed':'perfect'}</td></tr>`; }
-  h+='</tbody><tfoot><tr><td></td>'+B.map(([k])=>{ const n=ps.filter(p=>{const m=miss(p,k);return m&&m.length;}).length; return `<td>${n||''}</td>`; }).join('')+'<td></td></tr></tfoot>';
-  el.innerHTML=h;
-  el.querySelectorAll('.cell[data-p]').forEach(c=>c.onclick=()=>{ SEL=[c.dataset.p,c.dataset.b]; renderMatrix(); });
-  const d=document.getElementById('fdetail');
-  if(SEL){ const p=ps.find(x=>x.name===SEL[0]); const b=(REP.bossInfo||{})[SEL[1]]; const on=p&&p.fights[SEL[1]];
-    if(p&&b&&on){ const kit=kitOf(p); const extra=Object.keys(on).filter(n=>on[n]&&!kit.includes(n));
-      d.innerHTML=`<div style="font-weight:700;margin-bottom:6px"><span style="color:${CLS[p.cls]}">${esc(p.name)}</span> on ${esc(b.name)}${b.kill?'':' (wipe)'}</div><div class="load" style="padding:0">`+
-        kit.map(n=>`<div class="slot ${on[n]?'':'miss'}" title="${esc(n)}${on[n]?'':' – missing'}" style="${(REP.icons||{})[n]?`background-image:url(${ICONBASE}${esc(REP.icons[n])})`:''}">${(REP.icons||{})[n]?'':`<span class="dotc">${esc(n)}</span>`}</div>`).join('')+
-        extra.map(n=>`<div class="slot" title="${esc(n)} (extra)" style="${(REP.icons||{})[n]?`background-image:url(${ICONBASE}${esc(REP.icons[n])})`:''};opacity:.8">${(REP.icons||{})[n]?'':`<span class="dotc">${esc(n)}</span>`}</div>`).join('')+
-        `</div><div class="who" style="margin-top:6px">${kit.filter(n=>!on[n]).length?'Missing: '+kit.filter(n=>!on[n]).map(esc).join(', '):'All usual buffs were up.'}</div>`; }
-  } else d.innerHTML='<div class="who">Click a square to see the buffs for that player and fight.</div>';
 }
 function asSegs(rep){ return rep.players.map(p=>p.segs?JSON.parse(JSON.stringify(p)):{name:p.name,cls:p.cls,spec:p.spec||'',segs:{'All raids':{bosses:p.bosses||0,items:{...p.items},up:{...(p.up||{})}}}}); }
 function mergeReps(a,b){
   const codes=[...(a.merged||[a.code])];
   if(codes.includes(b.code)) return {rep:a,note:'That log is already part of this audit.'};
-  const A=asSegs(a), byName=Object.fromEntries(A.map(p=>[p.name,p]));
-  let added=0, skipped=0;
-  for(const p of asSegs(b)){
-    const t=byName[p.name];
+  const A=asSegs(a), byName=Object.fromEntries(A.map(p=>[p.name,p])); let added=0, skipped=0;
+  for(const p of asSegs(b)){ const t=byName[p.name];
     if(!t){ A.push(p); byName[p.name]=p; added+=Object.keys(p.segs).length; continue; }
     if(!t.spec&&p.spec) t.spec=p.spec;
-    for(const [k,g] of Object.entries(p.segs)){
-      if(t.segs[k]||t.segs['All raids']&&k!=='All raids'&&!a.players.some(x=>x.segs)){ skipped++; continue; }
-      t.segs[k]=g; added++; }
-  }
+    for(const [k,g] of Object.entries(p.segs)){ if(t.segs[k]){ skipped++; continue; } t.segs[k]=g; added++; } }
   A.sort((x,y)=>x.name.localeCompare(y.name));
   const zones=[...new Set([...(a.zones||'').split(', '),...(b.zones||'').split(', ')].filter(Boolean))].join(', ');
   return {rep:{v:2,code:a.code,merged:[...codes,b.code],title:(a.title||a.code)+' + '+(b.title||b.code),zones,generated:new Date().toISOString().slice(0,10),players:A,cats:{...a.cats,...b.cats},icons:{...(a.icons||{}),...(b.icons||{})},bossInfo:{...(a.bossInfo||{}),...(b.bossInfo||{})}},
-    note:`Merged ${b.code}: added ${added} raid${added===1?'':'s'} of player data, skipped ${skipped} already counted (same raid in both logs).`};
-}
-function compute(){
-  const items={}, players=[];
-  for(const p of REP.players.map(flat)){
-    let spend=0, n=0, unpriced=0; const list=[];
-    for(const [k,q] of Object.entries(p.items)){
-      const cat=REP.cats[k]||'Potion'; if(offCats.has(cat)) continue;
-      const each=price(k); const tot=each==null?each:each*q;
-      if(tot!=null) spend+=tot; else unpriced+=q; n+=q;
-      list.push({k,q,each,tot,cat});
-      const it=items[k]=items[k]||{name:k,cat,qty:0,each,total:0,who:[]};
-      it.qty+=q; if(tot!=null) it.total+=tot; it.who.push([p.name,p.cls,q]);
-    }
-    list.sort((a,b)=>(b.tot??-1)-(a.tot??-1));
-    players.push({...p,spend,n,unpriced,list});
-  }
-  return {items:Object.values(items),players};
+    note:`Merged ${b.code}: added ${added} raid${added===1?'':'s'} of player data, skipped ${skipped} already counted.`};
 }
 
+// ---------- render ----------
 function render(){
   document.getElementById('report').classList.remove('hide');
+  P=REP.players.map(flat).map(p=>{ const q={...p}; q.specX=specOf(q); q.role=roleOf(q); q.cl=checklist(q); q.gr=grade(q); return q; });
+  buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
-  document.getElementById('rSrc').innerHTML=`${(REP.merged||[REP.code]).map(c=>`<a href="https://forever.warcraftlogs.com/reports/${esc(c)}" target="_blank">${esc(c)}</a>`).join(' + ')}${REP.zones?' · '+esc(REP.zones):''} · ${REP.players.length} players · prices ${esc(PRICES.realm||'')} ${PRICES.updated?'('+esc(PRICES.updated)+')':''}`;
-  // chips
-  const present=new Set(Object.values(REP.cats));
-  document.getElementById('chips').innerHTML=CATS.filter(c=>present.has(c)).map(c=>`<span class="chip ${offCats.has(c)?'off':''}" data-c="${c}"><span class="dot" style="background:var(--${c})"></span>${CATNAME[c]}</span>`).join('');
-  document.querySelectorAll('.chip').forEach(el=>el.onclick=()=>{const c=el.dataset.c; offCats.has(c)?offCats.delete(c):offCats.add(c); render();});
-  const {items,players}=compute();
-  const total=items.reduce((s,i)=>s+i.total,0), count=items.reduce((s,i)=>s+i.qty,0);
-  const byCat={}; for(const i of items) byCat[i.cat]=(byCat[i.cat]||0)+i.total;
-  const top=[...players].sort((a,b)=>b.spend-a.spend)[0];
-  const unp=items.filter(i=>i.each==null);
-  let cards=`<div class="card"><div class="k">Total spent</div><div class="v">${money(total)}</div></div>
-  <div class="card"><div class="k">Consumables used</div><div class="v">${count.toLocaleString()}</div></div>
-  <div class="card"><div class="k">Average per player</div><div class="v">${money(total/Math.max(1,players.length))}</div></div>`;
-  if(top) cards+=`<div class="card"><div class="k">Biggest spender</div><div class="v" style="font-size:17px;color:${CLS[top.cls]||'#fff'}">${esc(top.name)}<br><small>${money(top.spend)}</small></div></div>`;
-  for(const c of CATS) if(byCat[c]!=null) cards+=`<div class="card"><div class="k"><span class="dot" style="background:var(--${c})"></span>${CATNAME[c]}</div><div class="v" style="font-size:18px">${money(byCat[c])}</div></div>`;
-  document.getElementById('cards').innerHTML=cards;
-  // items table
-  items.sort((a,b)=>{const x=a[sortK],y=b[sortK]; if(sortK==='name') return sortDir*String(x).localeCompare(String(y)); return sortDir*(((x??-1))-((y??-1)));});
-  const maxT=Math.max(1,...items.map(i=>i.total));
-  document.querySelector('#tItems tbody').innerHTML=items.map(i=>`<tr>
-    <td>${icon(i.name)}${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td>
-    <td class="num">${i.qty}</td><td class="num">${money(i.each)}</td>
-    <td class="num">${i.each==null?'—':money(i.total)}<div class="bar" style="width:${(i.total/maxT*100).toFixed(1)}%;margin-left:auto;margin-top:4px"></div></td>
-    <td class="who">${i.who.sort((a,b)=>b[2]-a[2]).map(([n,c,q])=>`<b style="color:${CLS[c]||'#fff'}">${esc(n)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
-  document.querySelectorAll('#tItems th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=k==='name'?1:-1;} render();});
-  renderGrades();
-  renderMatrix();
-  // players
-  players.sort((a,b)=>b.spend-a.spend);
-  document.getElementById('players').innerHTML=players.map(p=>`<details class="pl"><summary>
-      <div>${(()=>{const g=grade(p);return `<span class="grade g${g.L[0]}" style="font-size:12px;min-width:30px;margin-right:8px">${g.L}</span>`})()}<span class="name" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</span><span class="cls">${esc(p.spec||p.cls)}</span></div>
-      <div class="who cnt">${p.n} used${p.unpriced?` · ${p.unpriced} unpriced`:''}</div>
-      <div style="text-align:right;min-width:120px">${money(p.spend)}</div></summary>
-      <div class="load">${p.list.map(x=>`<div class="slot" title="${esc(x.k)} ×${x.q}${x.tot!=null?' · '+plain(x.tot)+'g':''}" style="${(REP.icons||{})[x.k]?`background-image:url(${ICONBASE}${esc(REP.icons[x.k])})`:''}">${(REP.icons||{})[x.k]?'':`<span class="dotc">${esc(x.k)}</span>`}<b>${x.q}</b></div>`).join('')}</div>
-      <div class="items">${p.list.map(x=>`<div><span>${icon(x.k)}${x.q}× ${esc(x.k)}</span><span>${x.tot==null?'<span class="na">n/a</span>':money(x.tot)}</span></div>`).join('')}</div></details>`).join('');
-  document.getElementById('method').innerHTML=`${REP.merged?'Merged logs: the first log in full, plus only the Barrow Deeps group from the second (the Onyxia and Hyjal pulls in both logs are the same, so they are counted once). ':''}How it's counted: potions, runes, bombs, sappers, oils and stones are counted from every use in the log (bosses and trash). Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls: each unbroken stretch counts as one per buff length (flask 2 h, elixir 1 h, Firewater/juju 30 min, Rumsey 15 min), and a fresh one after a buff drops (for example after a death). ${unp.length?`Not priced (none on the AH): ${unp.map(i=>esc(i.name)).join(', ')}.`:''}`;
+  document.getElementById('rSrc').innerHTML=(REP.merged||[REP.code]).map(c=>`<a style="color:var(--gold)" href="https://forever.warcraftlogs.com/reports/${esc(c)}" target="_blank">${esc(c)}</a>`).join(' + ')+` · ${P.length} players · ${BOSSES.length} boss pulls`;
+  document.getElementById('benchSrc').textContent=BENCH.source?BENCH.source.replace(/^Top 10 Warcraft Logs parses per spec on /,'top 10 logs on ').replace(/, buffs.*$/,'')+', '+(BENCH.updated||''):'';
+  // hero
+  const spend=spendAll(); const best=[...P].sort((a,b)=>b.gr.score-a.gr.score)[0], worst=[...P].filter(p=>p.bosses>=3).sort((a,b)=>a.gr.score-b.gr.score)[0];
+  const avg=Math.round(P.filter(p=>p.bosses>=3).reduce((s,p)=>s+p.gr.match,0)/Math.max(1,P.filter(p=>p.bosses>=3).length)*100);
+  document.getElementById('hero').innerHTML=
+   `<div class="card"><div class="k">Raid checklist up</div><div class="v">${avg}%</div><div class="s">average share of each player's spec checklist up on boss pulls</div></div>
+    <div class="card"><div class="k">Best prepared</div><div class="v" style="font-size:18px;color:${CLS[best.cls]}">${esc(best.name)}</div><div class="s"><span class="grade g${best.gr.L[0]}" style="font-size:12px">${best.gr.L}</span> ${Math.round(best.gr.match*100)}% of checklist up</div></div>
+    ${worst?`<div class="card"><div class="k">Needs the most work</div><div class="v" style="font-size:18px;color:${CLS[worst.cls]}">${esc(worst.name)}</div><div class="s"><span class="grade g${worst.gr.L[0]}" style="font-size:12px">${worst.gr.L}</span> ${Math.round(worst.gr.match*100)}% of checklist up</div></div>`:''}
+    <div class="card"><div class="k">Gold spent</div><div class="v">${money(spend.total)}</div><div class="s">${spend.count.toLocaleString()} consumables · <a href="#goldBox" style="color:var(--gold)" onclick="document.getElementById('goldBox').open=true">details</a></div></div>`;
+  // pickers
+  const sR=document.getElementById('selRaid'), sF=document.getElementById('selFight'), sP=document.getElementById('selPlayer');
+  sR.innerHTML='<option value="">All raids</option>'+GROUPS.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('');
+  const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
+  sP.innerHTML='<option value="">Everyone</option>'+[...P].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.specX||p.cls)} ${esc(p.cls)})</option>`).join('');
+  const fillFights=()=>{ const gi=sR.value; const list=gi===''?BOSSES:GROUPS[gi].bosses;
+    sF.innerHTML='<option value="">All fights</option>'+list.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}${b.kill?'':' (wipe)'}${gi===''?' · '+esc(b.g.short):''}</option>`).join(''); };
+  sR.onchange=()=>{ fillFights(); drawView(); }; sF.onchange=drawView; sP.onchange=drawView;
+  fillFights(); drawView();
+  renderGrades(); renderGold();
   document.getElementById('mergeBtn').onclick=e=>{e.preventDefault(); try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(err){}
     document.getElementById('msg2').innerHTML='Saved. Now open the other log on Warcraft Logs, click your <b>Consume Audit</b> bookmark, and press <b>Merge into saved audit</b>.';};
-  document.getElementById('share').onclick=e=>{e.preventDefault(); const u=(new URLSearchParams(location.search).get('r'))?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP)))); navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
-  document.getElementById('csv').onclick=e=>{e.preventDefault(); const rows=[['Player','Class','Consumable','Category','Qty','Price each (g)','Total (g)']];
-    for(const p of players) for(const x of p.list) rows.push([p.name,p.cls,x.k,x.cat,x.q,plain(x.each),plain(x.tot)]);
-    const blob=new Blob([rows.map(r=>r.map(v=>/[",]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n')],{type:'text/csv'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='consumes-'+REP.code+'.csv'; a.click();};
+  document.getElementById('share').onclick=e=>{e.preventDefault(); const q=new URLSearchParams(location.search).get('r'); const u=q?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))));
+    navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
 }
+function pickPlayer(name,fight){ const sP=document.getElementById('selPlayer'); sP.value=name;
+  if(fight!==undefined){ const b=BOSSES.find(x=>x.id===fight); const sR=document.getElementById('selRaid'); if(b){ sR.value=String(GROUPS.indexOf(b.g)); sR.onchange(); document.getElementById('selFight').value=fight; } }
+  drawView(); document.querySelector('.pickers').scrollIntoView({behavior:'smooth'}); }
+const pn=p=>`<span class="pname" style="color:${CLS[p.cls]||'#fff'}" onclick="pickPlayer(${esc(JSON.stringify(p.name))})">${esc(p.name)}</span>`;
+const missChips=list=>list.map(m=>`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
+const upChips=on=>Object.keys(on).sort((a,b)=>SLOTORDER.indexOf(slotOf(a))-SLOTORDER.indexOf(slotOf(b))).map(n=>`<span class="chip ok" title="${esc(n)}">${icon(n)}${esc(n.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''))}</span>`).join('');
 
-
-const TANK=new Set(['Paladin-Protection','Warrior-Protection','Druid-Guardian']);
-const HEAL=new Set(['Paladin-Holy','Priest-Holy','Priest-Discipline','Druid-Restoration','Shaman-Restoration']);
-const CASTER=new Set(['Mage','Warlock','Priest-Shadow','Druid-Balance','Shaman-Elemental']);
-function roleOf(p){ const k=p.cls+'-'+(p.spec||''); if(TANK.has(k)) return 'Tank'; if(HEAL.has(k)) return 'Healer';
-  if(!p.spec){ // spec unknown (changed mid-raid): read it from what they drank
-    const h=n=>p.items[n]!=null, u=n=>(p.up||{})[n]??(h(n)?0.5:0);
-    if(h('Flask of the Titans')&&h('Greater Stoneshield Potion')) return 'Tank';
-    if(['Paladin','Warrior','Druid'].includes(p.cls)&&u('Elixir of the Phalanx')>=0.5&&(p.cls!=='Druid'||!h('Greater Arcane Elixir'))) return 'Tank';
-    if(h('Flask of Distilled Wisdom')||h("Greater Cleric's Elixir")) return 'Healer';
-    if(h('Greater Arcane Elixir')||h('Flask of Supreme Power')) return 'Caster';
-    return 'Physical'; }
-  if(CASTER.has(p.cls)||CASTER.has(k)) return 'Caster'; if(['Warrior','Rogue','Hunter'].includes(p.cls)||/Feral|Enhancement|Retribution|Arms|Fury|Combat|Assassination|Subtlety|Marksmanship|Survival|Beast/.test(p.spec||'')) return 'Physical';
-  if(p.cls==='Priest') return 'Healer'; return p.spec?'Caster':'Healer'; }
-const TARGET={Tank:5,Physical:3,Caster:3,Healer:2};
-const PROT=/Protection Potion|Magic Resistance/;
-const CDBOMB=/Goblin Sapper Charge|The Big One/;
-function grade(p){
-  const role=roleOf(p), up=p.up||{}, has=Object.keys(p.items);
-  const u=n=> up[n]!=null?up[n]:(p.items[n]?0.5:0);
-  const flasks=has.filter(n=>REP.cats[n]==='Flask'); const flaskUp=flasks.length?Math.min(1,Math.max(...flasks.map(u))):0;
-  const buffs=has.filter(n=>['Elixir','Juju','Drink'].includes(REP.cats[n])&&!/Minor Force/.test(n));
-  const kept=buffs.filter(n=>u(n)>=0.5); const tgt=TARGET[role];
-  const buffScore=Math.min(1, buffs.reduce((s,n)=>s+Math.min(1,u(n)/0.75),0)/tgt);
-  const bosses=Math.max(1,p.bosses||0);
-  const pots=has.filter(n=>(REP.cats[n]==='Potion'&&!PROT.test(n))||CDBOMB.test(n)).reduce((s,n)=>s+p.items[n],0);
-  const perBoss=pots/bosses;
-  const weapon=p.cls==='Hunter'||has.some(n=>REP.cats[n]==='Weapon');
-  const extra=has.some(n=>REP.cats[n]==='Engineering'||PROT.test(n)||/Gift of Arthas|Stoneshield/.test(n));
-  const score=Math.round(30*flaskUp+30*buffScore+25*Math.min(1,perBoss)+(weapon?7:0)+(extra?8:0));
-  const L=score>=95?'A+':score>=88?'A':score>=75?'B':score>=60?'C':score>=45?'D':'F';
-  const tips=[];
-  if(!flasks.length) tips.push('No flask'); else if(flaskUp<0.8) tips.push(`Flask up on ${Math.round(flaskUp*100)}% of bosses`);
-  if(kept.length<tgt) tips.push(`${kept.length} of ${tgt} buffs kept up`);
-  if(perBoss<1) tips.push(`${perBoss.toFixed(1)} pots/sappers per boss`);
-  if(!weapon&&role!=='Healer') tips.push('No weapon oil/stone'); else if(!weapon) tips.push('No mana oil');
-  if((p.bosses||0)<3) tips.unshift(`Only on ${p.bosses||0} boss${p.bosses===1?'':'es'}, grade is rough`);
-  return {role,score,L,flaskUp,flasks,kept,tgt,perBoss,weapon,extra,tips};
+function drawView(){
+  const gi=document.getElementById('selRaid').value, fid=document.getElementById('selFight').value, pnm=document.getElementById('selPlayer').value;
+  const bosses=fid?BOSSES.filter(b=>b.id===fid):(gi===''?BOSSES:GROUPS[gi].bosses);
+  const v=document.getElementById('view');
+  if(pnm){ // one player
+    const p=P.find(x=>x.name===pnm); const g=p.gr;
+    const rows=bosses.map(b=>({b,c:checkFight(p,b.id)})).filter(x=>x.c);
+    v.innerHTML=`<div class="pcard"><div><div class="big">${g.L}</div><div class="who" style="text-align:center">${g.score}/100</div></div>
+      <div><div style="font-size:20px;font-weight:800;color:${CLS[p.cls]}">${esc(p.name)}</div><div class="who">${esc(p.specX||'')} ${esc(p.cls)} · ${p.bosses} boss pulls · ${Math.round(g.match*100)}% of checklist up · ${g.perBoss.toFixed(1)} pots &amp; sappers per boss</div>
+      <div style="margin-top:10px;font-weight:600">What top ${esc(p.specX||'')} ${esc(p.cls)}s have up:</div>
+      <div class="checklist">${p.cl.length?p.cl.map(c=>`<div class="slotbox">${icon(c.top)||'<span style="width:24px"></span>'}<div><b>${esc(c.slot)}</b><span>${esc(c.top)}${c.alts.length>1?' or '+esc(c.alts.slice(1,3).join(' / ')):''} · ${c.cnt}/${c.n} top players</span></div></div>`).join(''):'<span class="who">No top-player data for this spec yet.</span>'}</div></div></div>
+      <div class="scroll" style="margin-top:16px"><table><thead><tr><th>Fight</th><th>Missing (vs top players)</th><th>Had up</th></tr></thead><tbody>${rows.length?rows.map(({b,c})=>`<tr><td style="white-space:nowrap"><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)}</div></td>
+        <td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join(''):'<tr><td colspan="3" class="who">Not in these fights.</td></tr>'}</tbody></table></div>`;
+    return;
+  }
+  if(fid){ // one fight, everyone
+    const b=bosses[0]; const rows=P.map(p=>({p,c:checkFight(p,fid)})).filter(x=>x.c).sort((a,b2)=>b2.c.miss.length-a.c.miss.length||a.p.name.localeCompare(b2.p.name));
+    v.innerHTML=`<div style="font-size:18px;font-weight:700">${esc(b.name)}${b.kill?'':' <span class="na">wipe</span>'} <span class="who">· ${esc(b.g.short)} · ${rows.length} players · ${rows.filter(x=>!x.c.miss.length).length} had everything up</span></div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>Missing (vs top players)</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap">${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
+    return;
+  }
+  // everyone, many fights: grid
+  const gs=gi===''?GROUPS:[GROUPS[gi]];
+  const ids=new Set(bosses.map(b=>b.id));
+  const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
+  const ps=P.filter(p=>Object.keys(p.fights).some(b=>ids.has(b))).sort((a,b)=>(roleOrder[a.role]-roleOrder[b.role])||a.name.localeCompare(b.name));
+  let h=`<div class="legend"><span><i class="c0"></i>full checklist up</span><span><i class="c1"></i>1 missing</span><span><i class="c2"></i>2+ missing</span><span><i class="cx"></i>not in the fight</span><span>Click any square for details.</span></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
+    gs.map(g=>`<th colspan="${g.bosses.length}">${esc(g.short)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
+    gs.flatMap(g=>g.bosses).map(b=>`<th title="${esc(b.name)}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
+  for(const p of ps){ let tot=0, n=0;
+    h+=`<tr><td class="nm">${pn(p)}</td>`+gs.flatMap(g=>g.bosses).map(b=>{ const c=checkFight(p,b.id); if(!c) return '<td><div class="cell cx"></div></td>'; n++; tot+=c.miss.length;
+      const cl=c.miss.length===0?'c0':c.miss.length===1?'c1':'c2';
+      return `<td><div class="cell ${cl}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(b.id))})" title="${esc(b.name)}: ${c.miss.length?'missing '+esc(c.miss.map(m=>m.slot).join(', ')):'everything up'}">${c.miss.length||'✓'}</div></td>`; }).join('')+
+      `<td class="tot">${n?(tot?tot+' missed':'perfect'):''}</td></tr>`; }
+  v.innerHTML=h+'</tbody></table></div>';
 }
 function renderGrades(){
-  const rows=REP.players.map(flat).map(p=>({p,g:grade(p)})).sort((a,b)=>b.g.score-a.g.score);
-  document.querySelector('#tGrades tbody').innerHTML=rows.map(({p,g})=>`<tr>
-    <td><b style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</b><div class="who">${esc(p.spec||p.cls)}</div></td>
-    <td class="who">${g.role}</td>
+  const rows=[...P].sort((a,b)=>b.gr.score-a.gr.score);
+  document.querySelector('#tGrades tbody').innerHTML=rows.map(p=>{ const g=p.gr; const pct=Math.round(g.match*100); const col=pct>=85?'var(--ok)':pct>=65?'var(--warn)':'var(--bad)';
+    return `<tr><td>${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}${p.bosses<3?' · only '+p.bosses+' boss'+(p.bosses===1?'':'es'):''}</div></td>
     <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}</div></td>
-    <td><div class="meter"><div style="width:${Math.round(g.flaskUp*100)}%"></div></div><div class="who">${g.flasks.length?Math.round(g.flaskUp*100)+'%':'none'}</div></td>
-    <td><div class="meter"><div style="width:${Math.min(100,Math.round(g.kept.length/g.tgt*100))}%"></div></div><div class="who">${g.kept.length} / ${g.tgt}</div></td>
+    <td><div class="bar"><div style="width:${pct}%;background:${col}"></div></div><div class="who">${pct}%</div></td>
     <td class="num">${g.perBoss.toFixed(1)}</td>
-    <td class="who">${[g.weapon?'oil/stone':'',g.extra?'bombs/prot':''].filter(Boolean).join(' · ')||'—'}</td>
-    <td class="tips">${g.tips.join(' · ')||'Nothing, well done'}</td></tr>`).join('');
+    <td>${g.usual.length?g.usual.map(u=>`<span class="chip miss">${esc(u.slot)} <span style="opacity:.7">${u.pct}% of fights</span></span>`).join(''):'<span class="who">Nothing regularly missing</span>'}</td></tr>`; }).join('');
 }
-function renderPrices(){
+function spendAll(){
+  const items={}; let total=0,count=0; const per=[];
+  for(const p of P){ let s=0; const list=[];
+    for(const [k,q] of Object.entries(p.items)){ const each=price(k); const t=each==null?0:each*q; s+=t; total+=t; count+=q; list.push([k,q,t]);
+      const it=items[k]=items[k]||{name:k,cat:REP.cats[k],qty:0,each,total:0,who:[]}; it.qty+=q; it.total+=t; it.who.push([p,q]); }
+    per.push({p,s,list:list.sort((a,b)=>b[2]-a[2])}); }
+  return {items:Object.values(items).sort((a,b)=>b.total-a.total),per:per.sort((a,b)=>b.s-a.s),total,count};
+}
+function renderGold(){
+  const S=spendAll(); const byCat={}; S.items.forEach(i=>byCat[i.cat]=(byCat[i.cat]||0)+i.total);
+  document.getElementById('goldCards').innerHTML=Object.entries(CATNAME).filter(([c])=>byCat[c]!=null).map(([c,n])=>`<div class="card"><div class="k">${n}</div><div class="v" style="font-size:18px">${money(byCat[c])}</div></div>`).join('');
+  const maxS=Math.max(1,...S.per.map(x=>x.s));
+  document.querySelector('#tSpend tbody').innerHTML=S.per.map(({p,s,list})=>`<tr><td style="white-space:nowrap">${pn(p)}</td><td class="num">${money(s)}<div class="bar" style="margin-top:4px"><div style="width:${s/maxS*100}%;background:var(--gold)"></div></div></td>
+    <td>${list.slice(0,4).map(([k,q,t])=>`<span class="chip plain">${icon(k)}${q}× ${esc(k)} <span class="who">${t?money(t):''}</span></span>`).join('')}</td></tr>`).join('');
+  document.querySelector('#tItems tbody').innerHTML=S.items.map(i=>`<tr><td style="white-space:nowrap">${icon(i.name)} ${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td><td class="num">${i.qty}</td><td class="num">${money(i.each)}</td><td class="num">${i.each==null?'—':money(i.total)}</td>
+    <td class="who">${i.who.sort((a,b)=>b[1]-a[1]).map(([p,q])=>`<b style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
+  document.getElementById('method').innerHTML=`Potions, runes, bombs, sappers, oils and stones are counted from every use in the log. Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls (flask 2 h, elixir 1 h, Firewater and juju 30 min, Rumsey 15 min). Weapon oils put on before the log started can't be seen.`;
   const e=Object.entries(PRICES.prices||{}).sort((a,b)=>a[0].localeCompare(b[0]));
-  document.getElementById('pSum').textContent=`Price list · ${PRICES.realm||''} · ${PRICES.source||''} · updated ${PRICES.updated||'?'}`;
+  document.getElementById('pSum').textContent=`Price list · ${PRICES.realm||''} · updated ${PRICES.updated||'?'}`;
   document.querySelector('#tPrices tbody').innerHTML=e.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td><td class="who">${esc((PRICES.notes||{})[k]||'')}</td></tr>`).join('');
 }
 boot();

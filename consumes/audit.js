@@ -22,6 +22,7 @@
     17038:['Winterfall Firewater','Drink'],25804:['Rumsey Rum Black Label','Drink'],22790:["Kreeg's Stout Beatdown",'Drink'],22789:['Gordok Green Grog','Drink'],
     17540:['Greater Stoneshield Potion','Potion'],17534:['Major Healing Potion','Potion'],17531:['Major Mana Potion','Potion'],17530:['Superior Mana Potion','Potion'],11903:['Greater Mana Potion','Potion'],1231578:['Major Discolored Healing Potion','Potion'],1251940:['Major Frenzy Potion','Potion'],1251932:['Major Spellblasting Potion','Potion'],1251931:['Superior Spellblasting Potion','Potion'],1252559:['Potion of Beast Slaying','Potion'],1252558:['Potion of Elemental Purging','Potion'],17549:['Greater Arcane Protection Potion','Potion'],17543:['Greater Fire Protection Potion','Potion'],17546:['Greater Nature Protection Potion','Potion'],17548:['Greater Shadow Protection Potion','Potion'],17544:['Greater Frost Protection Potion','Potion'],11364:['Magic Resistance Potion','Potion'],17528:['Mighty Rage Potion','Potion'],6613:['Great Rage Potion','Potion'],9512:['Thistle Tea','Potion'],15700:['Whipper Root Tuber','Potion'],27869:['Dark Rune','Potion'],16666:['Demonic Rune','Potion'],3169:['Limited Invulnerability Potion','Potion'],6615:['Free Action Potion','Potion'],24364:['Living Action Potion','Potion'],22729:['Major Rejuvenation Potion','Potion'],2379:['Swiftness Potion','Potion'],
     13241:['Goblin Sapper Charge','Engineering'],23063:['Dense Dynamite','Engineering'],12562:['The Big One','Engineering'],19769:['Thorium Grenade','Engineering'],19784:['Dark Iron Bomb','Engineering'],
+    1248406:['Well Fed','Food'],1248420:['Well Fed','Food'],1248421:['Well Fed','Food'],1248422:['Well Fed','Food'],1249519:['Well Fed','Food'],1249520:['Well Fed','Food'],1249926:['Well Fed','Food'],1249927:['Well Fed','Food'],
     25120:['Lesser Mana Oil','Weapon'],25121:['Wizard Oil','Weapon'],25122:['Brilliant Wizard Oil','Weapon'],25123:['Brilliant Mana Oil','Weapon'],16138:['Dense Sharpening Stone','Weapon'],16622:['Dense Weightstone','Weapon'],22756:['Elemental Sharpening Stone','Weapon'],1302306:['Imbue Accuracy','Weapon'],1302310:['Imbue Precision','Weapon']
   };
   // buff length in minutes, used to estimate how many were drunk across the night
@@ -67,12 +68,16 @@
         const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1]; if (!M[id]) continue;
         const [name, cat] = M[id]; const it = add(name, cat); ico(r, name);
         const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [S + l / 100 * (E - S), S + (l + w) / 100 * (E - S)]; });
-        if (BUFF.has(cat) && pcs.length && pf.length) {
-          const on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
-          onMap[name] = on.map(b => b ? 1 : 0).join('');
+        let on = null;
+        if (pcs.length && pf.length) {
+          on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
+          const prev = onMap[name]; const str = on.map(b => b ? 1 : 0).join('');
+          onMap[name] = prev ? [...str].map((c, i) => (c === '1' || prev[i] === '1') ? '1' : '0').join('') : str;
           up[name] = Math.max(up[name] || 0, Math.round(on.filter(Boolean).length / pf.length * 100) / 100);
-          if (on.some(Boolean)) it.buff = { cat, on, pf }; else it.est = Math.max(it.est, 1);
-        } else it.est = Math.max(it.est, 1);
+        }
+        if (cat === 'Food') { delete items[name]; continue; }
+        if (BUFF.has(cat) && on && on.some(Boolean)) it.buff = { cat, on, pf };
+        else if (!it.buff) it.est = Math.max(it.est, 1);
       }
       if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, S: g.S };
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
