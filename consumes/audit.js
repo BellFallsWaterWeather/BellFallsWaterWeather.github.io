@@ -182,13 +182,15 @@
     for (const [bid, b] of Object.entries(bossInfo)) { const f = segs.flatMap(g => g.bosses).find(x => CODE + ':' + x.id === bid); if (!f) continue;
       try { const j = await tf(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
+    // opened from the audit page? hand the result straight back and close this tab
+    if (window.opener) {
+      try { window.opener.postMessage({ type: 'cau-report', rep }, 'https://bellfallswaterweather.github.io'); say('Done — sent to the audit page. Closing this tab…'); setTimeout(() => window.close(), 1200); return; } catch (e) {}
+    }
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
     const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
     const btn = 'display:inline-block;margin:10px 8px 0 0;padding:8px 14px;border-radius:8px;font-weight:700;text-decoration:none;';
     say('Done: <b>' + count + '</b> consumables across <b>' + out.length + '</b> players (' + zones + ').<br>' +
-      '<a href="' + SITE + '#d=' + data + '" target="_blank" style="' + btn + 'background:#f0c94a;color:#14161c">Open priced audit →</a>' +
-      '<a href="' + SITE + '#m=' + data + '" target="_blank" style="' + btn + 'background:transparent;color:#e8e6e3;border:1px solid #3a3f4b">Merge into saved audit</a>' +
-      '<div style="color:#9aa3b2;font-size:12px;margin-top:8px">Merge adds this log to the audit you pressed “Merge another log” on. Raids already counted for a player are skipped.</div>' + closeBtn());
+      '<a href="' + SITE + '#d=' + data + '" target="_blank" style="' + btn + 'background:#f0c94a;color:#14161c">Open the audit →</a>' + closeBtn());
     wireClose();
   } catch (e) {
     say('Something went wrong reading this report: ' + String(e && e.message || e) + closeBtn());

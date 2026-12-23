@@ -91,23 +91,17 @@ details.gold[open]>summary:before{content:'▾ '}
 
   <div class="panel">
     <div class="row">
-      <input type="text" id="link" placeholder="Paste a Warcraft Logs link…">
+      <input type="text" id="link" placeholder="Paste a Warcraft Logs link (two links for split 10-man groups)…">
       <button id="go">Audit log</button>
     </div>
     <div class="msg" id="msg"></div>
-    <details class="how" style="margin-top:8px"><summary>How to audit a new log</summary>
-      <ol class="steps">
-        <li><b>One time:</b> drag this button to your bookmarks bar → <a class="btn bm" id="bmk" href="#">Consume Audit</a></li>
-        <li>Open the log on <b>forever.warcraftlogs.com</b> and click the bookmark. When it's done, press <b>Open priced audit</b>.</li>
-        <li>Two logs for the same night (for example two 10-man groups)? On the first audit press <b>Merge another log</b>, then open the second log, click the bookmark and press <b>Merge into saved audit</b>. Raids already counted for a player are skipped.</li>
-      </ol>
-    </details>
+    <div class="who" style="margin-top:8px">First time only: drag this to your bookmarks bar → <a class="btn bm" id="bmk" href="#" style="padding:6px 12px;font-size:13px">Consume Audit</a></div>
   </div>
 
   <div id="report" class="hide">
     <div class="row" style="justify-content:space-between;margin-top:22px">
       <div><div style="font-size:21px;font-weight:700" id="rTitle"></div><div class="who" id="rSrc"></div></div>
-      <div class="row"><a class="btn ghost" id="mergeBtn" href="#">Merge another log</a><a class="btn ghost" id="share" href="#">Copy share link</a></div>
+      <div class="row"><a class="btn ghost" id="share" href="#">Copy share link</a></div>
     </div>
     <div class="msg" id="msg2"></div>
     <div class="hero" id="hero"></div>
@@ -177,14 +171,30 @@ function price(n){ return (n in (PRICES.prices||{}))?PRICES.prices[n]:undefined;
 function icon(n){ const f=(REP.icons||{})[n]; return f?`<img class="ico" src="${ICONBASE}${esc(f)}" alt="" title="${esc(n)}">`:''; }
 function codeFrom(s){ const m=String(s).match(/reports\/([A-Za-z0-9]{8,})/)||String(s).match(/^([A-Za-z0-9]{12,})$/); return m?m[1]:null; }
 
+let QUEUE=[], SESSION=null; // links still to scan this visit; audit built this visit (for merging split groups)
+function codesFrom(s){ return [...new Set([...String(s).matchAll(/reports\/([A-Za-z0-9]{8,})/g)].map(m=>m[1]).concat(/^[A-Za-z0-9]{12,}$/.test(String(s).trim())?[String(s).trim()]:[]))]; }
+function openNext(){
+  const code=QUEUE[0]; if(!code) return;
+  const w=window.open('https://forever.warcraftlogs.com/reports/'+code,'_blank');
+  say(w?(QUEUE.length>1?`Log 1 of ${QUEUE.length}: `:'')+'in the Warcraft Logs tab that just opened, click your Consume Audit bookmark. The results will appear here by themselves.'
+       :'Your browser blocked the new tab — allow pop-ups for this site and press Audit log again.');
+}
 document.getElementById('go').onclick=async()=>{
-  const code=codeFrom(document.getElementById('link').value.trim());
-  if(!code){say('That doesn\'t look like a Warcraft Logs report link.');return;}
-  const r=await fetch('reports/'+code+'.json',{cache:'no-store'}).catch(()=>null);
-  if(r&&r.ok){ history.replaceState(null,'','?r='+code); REP=await r.json(); render(); say('Showing the saved audit for this log.'); return; }
-  say('Opening the log in a new tab. Click your Consume Audit bookmark there.');
-  window.open('https://forever.warcraftlogs.com/reports/'+code,'_blank');
+  const codes=codesFrom(document.getElementById('link').value);
+  if(!codes.length){say('That doesn\'t look like a Warcraft Logs report link.');return;}
+  if(QUEUE.length&&codes.every(c=>QUEUE.includes(c)||(SESSION&&(SESSION.merged||[SESSION.code]).includes(c)))) return openNext(); // next log of a pair
+  if(codes.length===1){ const r=await fetch('reports/'+codes[0]+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok){ REP=await r.json(); history.replaceState(null,'','?r='+codes[0]); render(); say('Showing the saved audit for this log.'); return; } }
+  QUEUE=codes; SESSION=null; openNext();
 };
+document.getElementById('link').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('go').click(); });
+window.addEventListener('message',e=>{
+  if(e.origin!=='https://forever.warcraftlogs.com'||!e.data||e.data.type!=='cau-report') return;
+  const got=e.data.rep; QUEUE=QUEUE.filter(c=>c!==got.code);
+  SESSION=SESSION?mergeReps(SESSION,got).rep:got; REP=SESSION;
+  history.replaceState(null,'',location.pathname); render();
+  say(QUEUE.length?`Got that one. Press Audit log for the next log (${QUEUE.length} left) — it will be added to this audit.`:'Done — '+REP.players.length+' players.');
+  document.getElementById('report').scrollIntoView({behavior:'smooth'});
+});
 
 // ---------- data ----------
 function flat(p){
@@ -399,8 +409,6 @@ function render(){
   sR.onchange=()=>{ fillFights(); drawView(); }; sF.onchange=drawView; sP.onchange=drawView;
   fillFights(); drawView();
   renderGrades(); renderCompare(); renderGold(); renderBossGold();
-  document.getElementById('mergeBtn').onclick=e=>{e.preventDefault(); try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(err){}
-    document.getElementById('msg2').innerHTML='Saved. Now open the other log on Warcraft Logs, click your <b>Consume Audit</b> bookmark, and press <b>Merge into saved audit</b>.';};
   document.getElementById('share').onclick=e=>{e.preventDefault(); const q=new URLSearchParams(location.search).get('r'); const u=q?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))));
     navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
 }
