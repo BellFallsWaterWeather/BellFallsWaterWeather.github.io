@@ -157,8 +157,8 @@ const SLOT={'Elixir of Greater Strength':'Strength','Juju Power':'Strength','Win
  'Gordok Green Grog':'Drink','Well Fed':'Food','Major Spellblasting Potion':'Combat potion','Superior Spellblasting Potion':'Combat potion',
  'Mighty Rage Potion':'Combat potion','Major Frenzy Potion':'Combat potion','Greater Stoneshield Potion':'Combat potion','Potion of Elemental Purging':'Combat potion',
  'Potion of Beast Slaying':'Combat potion'};
-const slotOf=n=>/^Flask of /.test(n)?'Flask':SLOT[n]||null;
-const SLOTORDER=['Flask','Food','Drink','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
+const slotOf=n=>/^Flask of /.test(n)?'Flask':SLOT[n]||(REP&&REP.cats&&REP.cats[n]==='Weapon'?'Weapon':null);
+const SLOTORDER=['Flask','Food','Weapon','Drink','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
 let PRICES={prices:{},notes:{}}, BENCH={specs:{}}, REP=null, P=[], GROUPS=[], BOSSES=[];
 let MODE=(()=>{try{return localStorage.getItem('cauMode')||'std'}catch(e){return 'std'}})();
 
@@ -235,7 +235,7 @@ function checklist(p){
 function ownList(p){
   const fs=Object.values(p.fights); const n=Math.max(1,fs.length); const cnt={};
   fs.forEach(on=>Object.keys(on).forEach(k=>cnt[k]=(cnt[k]||0)+1));
-  return Object.entries(cnt).filter(([k,c])=>k!=='__tank'&&['Flask','Elixir','Juju','Drink','Food'].includes(REP.cats[k]||(k==='Well Fed'?'Food':''))&&!/Minor Force|Demonslaying/.test(k)&&c/n>=0.5)
+  return Object.entries(cnt).filter(([k,c])=>k!=='__tank'&&['Flask','Elixir','Juju','Drink','Food','Weapon'].includes(REP.cats[k]||(k==='Well Fed'?'Food':''))&&!/Minor Force|Demonslaying/.test(k)&&c/n>=0.5)
     .map(([k,c])=>({slot:k.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''),item:k,top:k,alts:[k],cnt:c,n:fs.length,own:true}))
     .sort((a,b)=>SLOTORDER.indexOf(slotOf(a.item))-SLOTORDER.indexOf(slotOf(b.item)));
 }
