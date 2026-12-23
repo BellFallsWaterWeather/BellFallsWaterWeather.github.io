@@ -405,7 +405,7 @@ function pickPlayer(name,fight){ const sP=document.getElementById('selPlayer'); 
   if(fight!==undefined){ const b=BOSSES.find(x=>x.id===fight); const sR=document.getElementById('selRaid'); if(b){ sR.value=String(GROUPS.indexOf(b.g)); sR.onchange(); document.getElementById('selFight').value=fight; } }
   drawView(); document.querySelector('.pickers').scrollIntoView({behavior:'smooth'}); }
 const pn=p=>`<span class="pname" style="color:${CLS[p.cls]||'#fff'}" onclick="pickPlayer(${esc(JSON.stringify(p.name))})">${esc(p.name)}</span>`;
-const missChips=list=>list.map(m=>m.own?`<span class="chip miss">${icon(m.item)}${esc(m.item)}</span>`:`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
+const missChips=list=>list.map(m=>m.own?`<span class="chip miss">${icon(m.item)}${esc(m.item)}</span>`:!m.alts?`<span class="chip miss"><b>${esc(m.slot)}</b></span>`:`<span class="chip miss" title="Top players use: ${esc(m.alts.join(' or '))}">${esc(m.slot)}<span style="opacity:.7">· ${esc(m.top)}</span></span>`).join('');
 const upChips=on=>Object.keys(on).filter(k=>k!=='__tank').sort((a,b)=>SLOTORDER.indexOf(slotOf(a))-SLOTORDER.indexOf(slotOf(b))).map(n=>`<span class="chip ok" title="${esc(n)}">${icon(n)}${esc(n.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,''))}</span>`).join('');
 
 function drawView(){
