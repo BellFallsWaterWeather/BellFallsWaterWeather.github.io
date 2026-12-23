@@ -96,7 +96,7 @@
       }
       // weapon oils/stones: read the temporary enchant from the gear panel at each boss pull (catches oil put on before logging)
       const WT = { 'Sharpened +8': 'Dense Sharpening Stone', 'Weighted +8': 'Dense Weightstone', 'Critical +2%': 'Elemental Sharpening Stone' };
-      const wOn = {}; const wN = {}; const pc = {}; let gear = null;
+      const wOn = {}; const wN = {}; const pc = {};
       for (let i = 0; i < pf.length; i++) {
         const f = pf[i];
         try {
@@ -109,7 +109,8 @@
             const en = [...r.lastElementChild.querySelectorAll('span')].map(x => x.innerText.trim()).filter(x => x && !WT[x] && !/Oil$/.test(x));
             gg.push([sl, r.children[2].innerText.trim(), en[0] || '']);
           }
-          if (gg.length) gear = gg;
+          if (gg.length) { const gs = byP[p.name].gs = byP[p.name].gs || {}; const seen = {}; // per slot: count each item+enchant they wore
+            for (const x of gg) { const sk = x[0] + '#' + (seen[x[0]] = (seen[x[0]] || 0) + 1); const v = JSON.stringify(x); (gs[sk] = gs[sk] || {})[v] = (gs[sk][v] || 0) + 1; } }
           for (const r of d.querySelectorAll('tr')) {
             if (r.children.length < 3 || !/^(Weapon|Off-Hand|Main Hand|Two-Hand|One-Hand)$/.test(r.children[1].innerText.trim())) continue;
             for (const sp of r.lastElementChild.querySelectorAll('span')) {
@@ -135,7 +136,6 @@
         it.buff = { cat: 'Weapon', on, pf, mult: wN[n] };
       }
       if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, pc, S: g.S };
-      if (gear) byP[p.name].gear = gear;
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
     let done = 0; const queue = jobs.slice();
@@ -164,6 +164,8 @@
     }
     const out = Object.values(byP).filter(p => Object.keys(p.segs).length).sort((a, b) => a.name.localeCompare(b.name));
     const title = document.title.replace(/\s*\|.*$/, '').replace(/^.*Report:\s*/, '').trim();
+    for (const pl of Object.values(byP)) { // enchants are judged on the gear set they wore most (not an off-spec set for one boss)
+      if (!pl.gs) continue; pl.gear = Object.values(pl.gs).map(c => JSON.parse(Object.entries(c).sort((a, b) => b[1] - a[1])[0][0])); delete pl.gs; }
     say('Checking deaths…');
     for (const [bid, b] of Object.entries(bossInfo)) { const f = segs.flatMap(g => g.bosses).find(x => CODE + ':' + x.id === bid); if (!f) continue;
       try { const j = await fetch(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
