@@ -102,6 +102,14 @@
             }
           }
         } catch (e) {}
+        try { // potions, runes and bombs used in this pull (incl. a pre-pot up to 20 s before)
+          const t = await fetch(`/reports/table/casts/${CODE}/0/${f.s - 20000}/${f.e}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
+          const d = new DOMParser().parseFromString(t, 'text/html');
+          for (const r of d.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
+            const id = r.id.split('-')[3]; if (!M[id] || !['Potion', 'Engineering'].includes(M[id][1])) continue;
+            const n = M[id][0]; cats[n] = M[id][1]; const cur = onMap[n] || '0'.repeat(pf.length); onMap[n] = cur.slice(0, i) + '1' + cur.slice(i + 1);
+          }
+        } catch (e) {}
       }
       for (const [n, on] of Object.entries(wOn)) {
         const it = add(n, 'Weapon'); const str = on.map(b => b ? 1 : 0).join('');
