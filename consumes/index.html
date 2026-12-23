@@ -95,7 +95,7 @@ details.gold[open]>summary:before{content:'▾ '}
       <button id="go">Audit log</button>
     </div>
     <div class="msg" id="msg"></div>
-    <div class="who" style="margin-top:8px">On any Warcraft Logs report, click your <b>Consume Audit</b> bookmark — the audit opens here when it's done. Don't have it yet? Drag this to your bookmarks bar → <a class="btn bm" id="bmk" href="#" style="padding:6px 12px;font-size:13px">Consume Audit</a></div>
+
     <div id="prevBox"></div>
   </div>
 
@@ -142,6 +142,7 @@ details.gold[open]>summary:before{content:'▾ '}
     </details>
   </div>
 </div>
+<script src="api.js?v=3"></script>
 <script>
 const SITE='https://bellfallswaterweather.github.io/consumes/';
 const ICONBASE='https://assets.rpglogs.com/img/warcraft/abilities/';
@@ -162,8 +163,6 @@ const SLOTORDER=['Flask','Food','Weapon','Drink','Strength','Attack power','Agil
 let PRICES={prices:{},notes:{}}, BENCH={specs:{}}, REP=null, P=[], GROUPS=[], BOSSES=[];
 let MODE=(()=>{try{return localStorage.getItem('cauMode')||'std'}catch(e){return 'std'}})();
 
-document.getElementById('bmk').href="javascript:(()=>{var s=document.createElement('script');s.src='"+SITE+"audit.js?v='+Date.now();document.body.appendChild(s)})()";
-document.getElementById('bmk').onclick=e=>{e.preventDefault();say('Drag the button to your bookmarks bar instead of clicking it here.');};
 function say(t){document.getElementById('msg').textContent=t;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(c){ if(c===undefined) return '<span class="na">no price yet</span>'; if(c==null) return '<span class="na">not on AH</span>'; c=Math.round(c); const g=Math.floor(c/10000), s=Math.floor(c%10000/100), cc=c%100;
@@ -174,17 +173,19 @@ function codeFrom(s){ const m=String(s).match(/reports\/([A-Za-z0-9]{8,})/)||Str
 
 let QUEUE=[], SESSION=null; // links still to scan this visit; audit built this visit (for merging split groups)
 function codesFrom(s){ return [...new Set([...String(s).matchAll(/reports\/([A-Za-z0-9]{8,})/g)].map(m=>m[1]).concat(/^[A-Za-z0-9]{12,}$/.test(String(s).trim())?[String(s).trim()]:[]))]; }
-function openNext(){
-  const code=QUEUE[0]; if(!code) return;
-  say('Opening the log — click your <b>Consume Audit</b> bookmark there.');
-  location.href='https://forever.warcraftlogs.com/reports/'+code;
-}
 document.getElementById('go').onclick=async()=>{
   const codes=codesFrom(document.getElementById('link').value);
   if(!codes.length){say('That doesn\'t look like a Warcraft Logs report link.');return;}
-  if(QUEUE.length&&codes.every(c=>QUEUE.includes(c)||(SESSION&&(SESSION.merged||[SESSION.code]).includes(c)))) return openNext(); // next log of a pair
-  if(codes.length===1){ const r=await fetch('reports/'+codes[0]+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok){ REP=await r.json(); history.replaceState(null,'','?r='+codes[0]); render(); say('Showing the saved audit for this log.'); return; } }
-  QUEUE=codes; SESSION=null; openNext();
+  const got=[]; for(const c of codes){ const r=await fetch('reports/'+c+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) got.push(await r.json()); }
+  const btn=document.getElementById('go'); btn.disabled=true;
+  try{
+    for(const [i,c] of codes.entries()){ if(got.some(g=>(g.merged||[g.code]).includes(c))) continue;
+      got.push(await CAU_API.scan(c,t=>say((codes.length>1?`Log ${i+1} of ${codes.length}: `:'')+t))); }
+  }catch(e){ btn.disabled=false; say('Couldn\'t read that log: '+e.message); return; }
+  btn.disabled=false;
+  REP=got.reduce((a,b)=>a?mergeReps(a,b).rep:b,null); history.replaceState(null,'',location.pathname); render();
+  say('Done — '+REP.players.length+' players.');
+  document.getElementById('report').scrollIntoView({behavior:'smooth'});
 };
 document.getElementById('link').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('go').click(); });
 window.addEventListener('message',e=>{
@@ -364,7 +365,7 @@ async function boot(){
           history.replaceState(null,'',location.pathname+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))))); }
         else { REP=got; note='There was no saved audit to merge into, so this log is shown on its own.'; } }
       else REP=got; }catch(e){ say('Couldn\'t read that audit link.'); } }
-  else if(q){ const r=await fetch('reports/'+q+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) REP=await r.json(); }
+  else if(q){ for(const c of q.split(',')){ const r=await fetch('reports/'+c+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok){ const x=await r.json(); REP=REP?mergeReps(REP,x).rep:x; } } }
   if(REP){ render(); if(note) document.getElementById('msg2').textContent=note; }
 }
 function asSegs(rep){ return rep.players.map(p=>p.segs?JSON.parse(JSON.stringify(p)):{name:p.name,cls:p.cls,spec:p.spec||'',segs:{'All raids':{bosses:p.bosses||0,items:{...p.items},up:{...(p.up||{})}}}}); }

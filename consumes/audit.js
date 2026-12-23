@@ -184,6 +184,7 @@
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
     // opened from the audit page? hand the result straight back and close this tab
     // done: turn this tab into the audit page (the report rides along in window.name, which survives the page change)
+    if (window.__CAU_KEEP) { window.__CAU_REP = rep; say('Done.'); return; }
     try { window.name = 'cau:' + JSON.stringify(rep); say('Done — opening the audit…'); location.href = SITE + '#bookmark'; return; } catch (e) {}
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
     const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
