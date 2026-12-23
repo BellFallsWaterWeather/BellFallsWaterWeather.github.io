@@ -250,7 +250,12 @@ function checkFight(p,bid){
   const list=MODE==='meta'?checklistFor(p,spec):null;
   const noFlask=MODE==='meta'&&list.length&&!list.some(c=>c.slot==='Flask'); // top players of this spec don't flask
   V('Flask',25,noFlask||keys.some(k=>/^Flask of /.test(k)));
-  V('Potion / rune / bomb',25,keys.some(k=>['Potion','Engineering'].includes(REP.cats[k])));
+  if(p.role==='Healer'){ // healers: a mana potion or Dark/Demonic Rune is the expected throughput consumable; anything else is half credit
+    const mana=keys.some(k=>/Mana Potion|Dark Rune|Demonic Rune|Rejuvenation Potion/.test(k));
+    const other=keys.some(k=>['Potion','Engineering'].includes(REP.cats[k]));
+    if(mana){ hit.push({slot:'Mana potion / rune',vital:true}); score+=25; }
+    else { miss.push({slot:'Mana potion / rune',vital:true}); if(other) score+=12; }
+  } else V('Potion / rune / bomb',25,keys.some(k=>['Potion','Engineering'].includes(REP.cats[k])));
   V('Food',10,!!on['Well Fed']);
   V('Weapon oil',10,p.cls==='Hunter'||keys.some(k=>REP.cats[k]==='Weapon'));
   if(MODE==='meta'){
@@ -271,7 +276,7 @@ function checkFight(p,bid){
 function gradeAll(p){
   const bids=Object.keys(p.fights); let tot=0,n=0; const mc={}; let fl=0,po=0;
   for(const bid of bids){ const c=checkFight(p,bid); if(!c) continue; tot+=c.score; n++; c.miss.forEach(m=>mc[m.slot]=(mc[m.slot]||0)+1);
-    if(!c.miss.some(m=>m.slot==='Flask')) fl++; if(!c.miss.some(m=>m.slot==='Potion / rune / bomb')) po++; }
+    if(!c.miss.some(m=>m.slot==='Flask')) fl++; if(!c.miss.some(m=>/^(Potion \/ rune \/ bomb|Mana potion \/ rune)$/.test(m.slot))) po++; }
   const has=Object.keys(p.items);
   const pots=has.filter(k=>(REP.cats[k]==='Potion'&&!/Protection Potion|Magic Resistance/.test(k))||/Goblin Sapper Charge|The Big One/.test(k)).reduce((s,k)=>s+p.items[k],0);
   const score=n?Math.round(tot/n):0;
@@ -364,8 +369,8 @@ function render(){
     ?`<b>Tryhard meta:</b> each spec has a checklist of the buffs that at least half of the top 10 players of that spec had up (${esc(bs)}). Pick a raid, fight or player to see what was up and what was missing compared to them.`
     :`<b>Normal:</b> each player is checked against their <i>own</i> usual buffs (the flask, elixirs, juju, drinks and food they had up on most boss pulls). A missing square means something they normally run had dropped for that fight. Switch to <b>Tryhard meta</b> to compare against top players of their spec.`;
   document.getElementById('gradeLead').innerHTML=MODE==='meta'
-    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b>, food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.'
-    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b>, food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.';
+    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.'
+    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.';
   document.getElementById('thUp').textContent='Average pull score';
   buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
@@ -438,7 +443,7 @@ function drawView(){
   for(const g of gs) for(const b of g.bosses){ let r=raids.find(x=>x.raid===b.raid); if(!r){ r={raid:b.raid,cols:[]}; raids.push(r); }
     let c=r.cols.find(x=>x.name===b.name); if(!c){ c={name:b.name,pulls:[]}; r.cols.push(c); } c.pulls.push(b); }
   const cols=raids.flatMap(r=>r.cols);
-  let h=`<div class="legend"><span>Each square is that player's pull graded: flask 25 · potion/rune/bomb used 25 · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30. A small number means several attempts (the kill is shown).</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span></div><div class="row" style="gap:8px;margin:2px 0 8px"><span class="who">Sort</span><div class="toggle" id="sortT">${[['role','Role'],['grade','Grade'],['name','Name']].map(([k,l])=>`<button data-s="${k}"${SORT===k?' class="on"':''} onclick="try{localStorage.setItem('cauSort','${k}')}catch(e){};drawView()">${l}</button>`).join('')}</div></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
+  let h=`<div class="legend"><span>Each square is that player's pull graded: flask 25 · potion/rune/bomb used 25 (healers: mana potion or rune) · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30. A small number means several attempts (the kill is shown).</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span></div><div class="row" style="gap:8px;margin:2px 0 8px"><span class="who">Sort</span><div class="toggle" id="sortT">${[['role','Role'],['grade','Grade'],['name','Name']].map(([k,l])=>`<button data-s="${k}"${SORT===k?' class="on"':''} onclick="try{localStorage.setItem('cauSort','${k}')}catch(e){};drawView()">${l}</button>`).join('')}</div></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
     raids.map(r=>`<th colspan="${r.cols.length}">${esc(r.raid)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
     cols.map(c=>`<th title="${esc(c.name)}"><div>${esc(c.name.length>18?c.name.slice(0,17)+'…':c.name)}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
   for(const p of ps){ let tot=0, n=0;
