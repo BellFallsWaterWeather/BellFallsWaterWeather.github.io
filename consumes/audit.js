@@ -40,7 +40,7 @@
     const one = async (p) => {
       const part = new Set(String(p.fights).split('.').filter(Boolean).map(Number));
       const pf = bosses.filter(f => part.has(f.id));
-      const items = {};
+      const items = {}; const up = {};
       const add = (n, c) => { cats[n] = c; return items[n] = items[n] || { casts: 0, est: 0 }; };
       const ct = await fetch(`/reports/table/casts/${CODE}/0/0/${END}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
       const cd = new DOMParser().parseFromString(ct, 'text/html');
@@ -59,6 +59,7 @@
         if (BUFF.has(cat) && pcs.length && pf.length) {
           const len = (SPECIAL[name] ?? LEN[cat]) * 60000;
           const on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
+          up[name] = Math.max(up[name] || 0, Math.round(on.filter(Boolean).length / pf.length * 100) / 100);
           let n = 0, s0 = null, e0 = null;
           for (let i = 0; i < pf.length; i++) {
             if (on[i]) { if (s0 === null) s0 = pf[i].s; e0 = pf[i].e; }
@@ -70,7 +71,8 @@
         it.est = Math.max(it.est, est);
       }
       const fin = {}; for (const [k, x] of Object.entries(items)) fin[k] = Math.max(x.casts, x.est, 1);
-      out.push({ name: p.name, cls: p.type, items: fin });
+      const spec = String(p.icon || '').split('-')[1] || '';
+      out.push({ name: p.name, cls: p.type, spec, bosses: pf.length, items: fin, up });
       done++; say('Counting consumables… ' + done + ' / ' + players.length + ' players');
     };
     const queue = players.slice();

@@ -56,6 +56,11 @@ tbody tr:hover{background:#1a1e27}
 .src{color:var(--mut);font-size:13px}
 .src a{color:var(--gold)}
 .scroll{overflow-x:auto}
+.grade{display:inline-block;min-width:38px;text-align:center;font-weight:800;border-radius:8px;padding:3px 8px;font-size:15px}
+.gA{background:#1f3b26;color:#7bd88f}.gB{background:#203247;color:#5fb7ff}.gC{background:#3d3420;color:#f0c94a}.gD{background:#45291c;color:#e6a25a}.gF{background:#4a1f25;color:#ff6f7d}
+.meter{height:6px;border-radius:3px;background:#2a2f3a;overflow:hidden;min-width:70px}.meter div{height:100%;background:var(--gold)}
+.tips{color:var(--mut);font-size:13px}
+.rubric{color:var(--mut);font-size:13px;margin:0 0 10px}
 @media(max-width:640px){.pl summary{grid-template-columns:1fr auto}.pl summary .cnt{display:none}h1{font-size:23px}}
 </style>
 </head>
@@ -86,6 +91,12 @@ tbody tr:hover{background:#1a1e27}
       <div class="row"><a class="btn ghost" id="share" href="#">Copy share link</a><a class="btn ghost" id="csv" href="#">Download CSV</a></div>
     </div>
     <div class="cards" id="cards" style="margin-top:16px"></div>
+
+    <h2>Grades</h2>
+    <div class="rubric">Graded on boss pulls by role: flask uptime (30), elixir / juju / drink buffs kept up (30), combat potions and runes per boss (25), weapon oil or stone (7), and bombs, sappers or protection potions (8). A ≥ 88 · B ≥ 75 · C ≥ 60 · D ≥ 45 · F below.</div>
+    <div class="panel scroll" style="padding:4px 8px">
+      <table id="tGrades"><thead><tr><th>Player</th><th>Role</th><th class="num">Grade</th><th>Flask</th><th>Buffs</th><th class="num">Pots / boss</th><th>Extras</th><th>What to fix</th></tr></thead><tbody></tbody></table>
+    </div>
 
     <h2>By consumable</h2>
     <div class="chips" id="chips"></div>
@@ -189,6 +200,7 @@ function render(){
     <td class="num">${i.each==null?'—':money(i.total)}<div class="bar" style="width:${(i.total/maxT*100).toFixed(1)}%;margin-left:auto;margin-top:4px"></div></td>
     <td class="who">${i.who.sort((a,b)=>b[2]-a[2]).map(([n,c,q])=>`<b style="color:${CLS[c]||'#fff'}">${esc(n)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
   document.querySelectorAll('#tItems th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=k==='name'?1:-1;} render();});
+  renderGrades();
   // players
   players.sort((a,b)=>b.spend-a.spend);
   document.getElementById('players').innerHTML=players.map(p=>`<details class="pl"><summary>
@@ -204,6 +216,48 @@ function render(){
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='consumes-'+REP.code+'.csv'; a.click();};
 }
 
+
+const TANK=new Set(['Paladin-Protection','Warrior-Protection','Druid-Guardian']);
+const HEAL=new Set(['Paladin-Holy','Priest-Holy','Priest-Discipline','Druid-Restoration','Shaman-Restoration']);
+const CASTER=new Set(['Mage','Warlock','Priest-Shadow','Druid-Balance','Shaman-Elemental']);
+function roleOf(p){ const k=p.cls+'-'+(p.spec||''); if(TANK.has(k)) return 'Tank'; if(HEAL.has(k)) return 'Healer';
+  if(CASTER.has(p.cls)||CASTER.has(k)) return 'Caster'; if(['Warrior','Rogue','Hunter'].includes(p.cls)||/Feral|Enhancement|Retribution|Arms|Fury|Combat|Assassination|Subtlety|Marksmanship|Survival|Beast/.test(p.spec||'')) return 'Physical';
+  if(p.cls==='Priest') return 'Healer'; return p.spec?'Caster':'Healer'; }
+const TARGET={Tank:5,Physical:3,Caster:3,Healer:2};
+const PROT=/Protection Potion|Magic Resistance|Stoneshield|Gift of Arthas/;
+function grade(p){
+  const role=roleOf(p), up=p.up||{}, has=Object.keys(p.items);
+  const u=n=> up[n]!=null?up[n]:(p.items[n]?0.5:0);
+  const flasks=has.filter(n=>REP.cats[n]==='Flask'); const flaskUp=flasks.length?Math.min(1,Math.max(...flasks.map(u))):0;
+  const buffs=has.filter(n=>['Elixir','Juju','Drink'].includes(REP.cats[n])&&!/Minor Force/.test(n));
+  const kept=buffs.filter(n=>u(n)>=0.5); const tgt=TARGET[role];
+  const buffScore=Math.min(1, buffs.reduce((s,n)=>s+Math.min(1,u(n)/0.75),0)/tgt);
+  const bosses=Math.max(1,p.bosses||0);
+  const pots=has.filter(n=>REP.cats[n]==='Potion'&&!PROT.test(n)).reduce((s,n)=>s+p.items[n],0);
+  const perBoss=pots/bosses;
+  const weapon=has.some(n=>REP.cats[n]==='Weapon');
+  const extra=has.some(n=>REP.cats[n]==='Engineering'||PROT.test(n));
+  const score=Math.round(30*flaskUp+30*buffScore+25*Math.min(1,perBoss)+(weapon?7:0)+(extra?8:0));
+  const L=score>=95?'A+':score>=88?'A':score>=75?'B':score>=60?'C':score>=45?'D':'F';
+  const tips=[];
+  if(!flasks.length) tips.push('No flask'); else if(flaskUp<0.8) tips.push(`Flask up on ${Math.round(flaskUp*100)}% of bosses`);
+  if(kept.length<tgt) tips.push(`${kept.length} of ${tgt} buffs kept up`);
+  if(perBoss<1) tips.push(`${perBoss.toFixed(1)} pots per boss`);
+  if(!weapon&&role!=='Healer') tips.push('No weapon oil/stone'); else if(!weapon) tips.push('No mana oil');
+  return {role,score,L,flaskUp,flasks,kept,tgt,perBoss,weapon,extra,tips};
+}
+function renderGrades(){
+  const rows=REP.players.map(p=>({p,g:grade(p)})).sort((a,b)=>b.g.score-a.g.score);
+  document.querySelector('#tGrades tbody').innerHTML=rows.map(({p,g})=>`<tr>
+    <td><b style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</b><div class="who">${esc(p.spec||p.cls)}</div></td>
+    <td class="who">${g.role}</td>
+    <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}</div></td>
+    <td><div class="meter"><div style="width:${Math.round(g.flaskUp*100)}%"></div></div><div class="who">${g.flasks.length?Math.round(g.flaskUp*100)+'%':'none'}</div></td>
+    <td><div class="meter"><div style="width:${Math.min(100,Math.round(g.kept.length/g.tgt*100))}%"></div></div><div class="who">${g.kept.length} / ${g.tgt}</div></td>
+    <td class="num">${g.perBoss.toFixed(1)}</td>
+    <td class="who">${[g.weapon?'oil/stone':'',g.extra?'bombs/prot':''].filter(Boolean).join(' · ')||'—'}</td>
+    <td class="tips">${g.tips.join(' · ')||'Nothing, well done'}</td></tr>`).join('');
+}
 function renderPrices(){
   const e=Object.entries(PRICES.prices||{}).sort((a,b)=>a[0].localeCompare(b[0]));
   document.getElementById('pSum').textContent=`Price list · ${PRICES.realm||''} · ${PRICES.source||''} · updated ${PRICES.updated||'?'}`;
