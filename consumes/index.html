@@ -63,7 +63,7 @@ tbody tr:hover{background:#1a1e27}
 .mx td{padding:0;border:0}
 .mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
 .cell{width:30px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer}
-.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.xrow{cursor:pointer}.xrow:hover{background:#ffffff08}.xrow:not(.open) .more,.xrow:not(.open) .xless,.xrow.open .xmore{display:none}.xmore,.xless{color:var(--gold);border:1px dashed #3a3f4b;background:transparent}.cell{position:relative}.cell sup{position:absolute;top:-4px;right:-3px;font-size:9px;background:#0d0f14;color:var(--mut);border-radius:6px;padding:0 3px;line-height:12px}.cx{border:1px dashed #262b35;cursor:default}
+.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.xrow{cursor:pointer}.xrow:hover{background:#ffffff08}.xrow:not(.open) .more,.xrow:not(.open) .xless,.xrow.open .xmore{display:none}.xmore,.xless{color:var(--gold);border:1px dashed #3a3f4b;background:transparent}.cell{position:relative}.cell .dd{position:absolute;left:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:#ff5a5a;border:1px solid #0d0f14}.cell sup{position:absolute;top:-4px;right:-3px;font-size:9px;background:#0d0f14;color:var(--mut);border-radius:6px;padding:0 3px;line-height:12px}.cx{border:1px dashed #262b35;cursor:default}
 .mx td.tot{padding-left:8px;color:var(--mut);font-size:13px;white-space:nowrap}
 .pcard{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
 .big{font-size:44px;font-weight:800;line-height:1}
@@ -124,9 +124,9 @@ details.gold[open]>summary:before{content:'▾ '}
     </div>
     <div class="panel" id="view"></div>
 
-    <h2>Grades</h2>
+    <h2 style="display:flex;align-items:center;gap:12px">Grades <button class="btn" id="discordBtn" style="font-size:12px;padding:5px 10px">Copy for Discord</button><span class="who" id="discordMsg"></span></h2>
     <div class="lead" id="gradeLead"></div>
-    <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th id="thUp">Average pull</th><th class="num">Pots &amp; sappers / boss</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
+    <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th id="thUp">Average pull</th><th class="num">Pots &amp; sappers / boss</th><th class="num">Deaths</th><th>Enchants</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
 
     <div id="cmpBox"></div>
 
@@ -135,6 +135,9 @@ details.gold[open]>summary:before{content:'▾ '}
       <div class="hero" id="goldCards" style="margin-top:6px"></div>
       <h2 style="font-size:16px">By player</h2>
       <div class="panel scroll" style="padding:4px 8px"><table id="tSpend"><thead><tr><th>Player</th><th class="num">Spent</th><th>Biggest items</th></tr></thead><tbody></tbody></table></div>
+      <h2 style="font-size:16px">By boss</h2>
+      <div class="lead">Potions, runes, bombs and sappers used during each boss (and up to 20 s before the pull), all attempts and groups together. Flasks and elixirs last across many bosses, so they're not split per boss.</div>
+      <div class="panel scroll" style="padding:4px 8px"><table id="tBoss"><thead><tr><th>Boss</th><th class="num">Pulls</th><th class="num">Deaths</th><th class="num">Gold used</th><th>Most used</th></tr></thead><tbody></tbody></table></div>
       <h2 style="font-size:16px">By consumable</h2>
       <div class="panel scroll" style="padding:4px 8px"><table id="tItems"><thead><tr><th>Consumable</th><th class="num">Used</th><th class="num">Each</th><th class="num">Total</th><th>Used by</th></tr></thead><tbody></tbody></table></div>
       <div class="note" id="method"></div>
@@ -351,7 +354,7 @@ function mergeReps(a,b){
   const A=asSegs(a), byName=Object.fromEntries(A.map(p=>[p.name,p])); let added=0, skipped=0;
   for(const p of asSegs(b)){ const t=byName[p.name];
     if(!t){ A.push(p); byName[p.name]=p; added+=Object.keys(p.segs).length; continue; }
-    if(!t.spec&&p.spec) t.spec=p.spec;
+    if(!t.spec&&p.spec) t.spec=p.spec; if(!t.gear&&p.gear) t.gear=p.gear;
     for(const [k,g] of Object.entries(p.segs)){ if(t.segs[k]){ skipped++; continue; } t.segs[k]=g; added++; } }
   A.sort((x,y)=>x.name.localeCompare(y.name));
   const zones=[...new Set([...(a.zones||'').split(', '),...(b.zones||'').split(', ')].filter(Boolean))].join(', ');
@@ -372,8 +375,8 @@ function render(){
     ?`<b>Tryhard meta:</b> each spec has a checklist of the buffs that at least half of the top 10 players of that spec had up (${esc(bs)}). Pick a raid, fight or player to see what was up and what was missing compared to them.`
     :`<b>Normal:</b> each player is checked against their <i>own</i> usual buffs (the flask, elixirs, juju, drinks and food they had up on most boss pulls). A missing square means something they normally run had dropped for that fight. Switch to <b>Tryhard meta</b> to compare against top players of their spec.`;
   document.getElementById('gradeLead').innerHTML=MODE==='meta'
-    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.'
-    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Click a name to see their fights.';
+    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Deaths and missing enchants (core slots in red, head/legs libram with *) are shown alongside but don\'t change the grade. Click a name to see their fights.'
+    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Deaths and missing enchants (core slots in red, head/legs libram with *) are shown alongside but don\'t change the grade. Click a name to see their fights.';
   document.getElementById('thUp').textContent='Average pull score';
   buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
@@ -395,7 +398,7 @@ function render(){
     sF.innerHTML='<option value="">All fights</option>'+list.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}${b.kill?'':' (wipe)'}${gi===''?' · '+esc(b.g.short):''}</option>`).join(''); };
   sR.onchange=()=>{ fillFights(); drawView(); }; sF.onchange=drawView; sP.onchange=drawView;
   fillFights(); drawView();
-  renderGrades(); renderCompare(); renderGold();
+  renderGrades(); renderCompare(); renderGold(); renderBossGold();
   document.getElementById('mergeBtn').onclick=e=>{e.preventDefault(); try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(err){}
     document.getElementById('msg2').innerHTML='Saved. Now open the other log on Warcraft Logs, click your <b>Consume Audit</b> bookmark, and press <b>Merge into saved audit</b>.';};
   document.getElementById('share').onclick=e=>{e.preventDefault(); const q=new URLSearchParams(location.search).get('r'); const u=q?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))));
@@ -445,7 +448,7 @@ function drawView(){
   for(const g of gs) for(const b of g.bosses){ let r=raids.find(x=>x.raid===b.raid); if(!r){ r={raid:b.raid,cols:[]}; raids.push(r); }
     let c=r.cols.find(x=>x.name===b.name); if(!c){ c={name:b.name,pulls:[]}; r.cols.push(c); } c.pulls.push(b); }
   const cols=raids.flatMap(r=>r.cols);
-  let h=`<div class="legend"><span>Each square is that player's pull graded: flask 25 · potion/rune/bomb used 25 (healers: mana potion or rune) · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30. A small number means several attempts (the kill is shown).</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span></div><div class="row" style="gap:8px;margin:2px 0 8px"><span class="who">Sort</span><div class="toggle" id="sortT">${[['role','Role'],['grade','Grade'],['name','Name']].map(([k,l])=>`<button data-s="${k}"${SORT===k?' class="on"':''} onclick="try{localStorage.setItem('cauSort','${k}')}catch(e){};drawView()">${l}</button>`).join('')}</div></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
+  let h=`<div class="legend"><span>Each square is that player's pull graded: flask 25 · potion/rune/bomb used 25 (healers: mana potion or rune) · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30. A small number means several attempts (the kill is shown); a red dot means they died on that boss.</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span></div><div class="row" style="gap:8px;margin:2px 0 8px"><span class="who">Sort</span><div class="toggle" id="sortT">${[['role','Role'],['grade','Grade'],['name','Name']].map(([k,l])=>`<button data-s="${k}"${SORT===k?' class="on"':''} onclick="try{localStorage.setItem('cauSort','${k}')}catch(e){};drawView()">${l}</button>`).join('')}</div></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
     raids.map(r=>`<th colspan="${r.cols.length}">${esc(r.raid)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
     cols.map(c=>`<th title="${esc(c.name)}"><div>${esc(c.name.length>18?c.name.slice(0,17)+'…':c.name)}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
   for(const p of ps){ let tot=0, n=0;
@@ -454,8 +457,10 @@ function drawView(){
       if(!mine.length) return '<td><div class="cell cx"></div></td>';
       mine.forEach(x=>{ n++; tot+=x.c.score; });
       const show=[...mine].reverse().find(x=>x.b.kill)||mine[mine.length-1]; const c=show.c;
-      const tip=mine.map(x=>`${x.b.kill?'Kill':'Wipe'}: ${x.c.L} ${x.c.score}/100${x.c.miss.length?' · missing '+x.c.miss.map(m=>m.slot).join(', '):' · everything up'}`).join('\n');
-      return `<td><div class="cell ${LCLS[c.L]}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(show.b.id))})" title="${esc(col.name+'\n'+tip)}">${c.L}${mine.length>1?`<sup>${mine.length}</sup>`:''}</div></td>`; }).join('')+
+      const died=x=>((x.b.deaths||[]).find(d=>d[0]===p.name)||[])[1];
+      const tip=mine.map(x=>`${x.b.kill?'Kill':'Wipe'}: ${x.c.L} ${x.c.score}/100${x.c.miss.length?' · missing '+x.c.miss.map(m=>m.slot).join(', '):' · everything up'}${died(x)!=null?' · died at '+mmss(died(x)):''}`).join('\n');
+      const anyDeath=mine.some(x=>died(x)!=null);
+      return `<td><div class="cell ${LCLS[c.L]}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(show.b.id))})" title="${esc(col.name+'\n'+tip)}">${c.L}${mine.length>1?`<sup>${mine.length}</sup>`:''}${anyDeath?'<i class="dd" title="died"></i>':''}</div></td>`; }).join('')+
       `<td class="tot">${n?'avg <b>'+LET(Math.round(tot/n))+'</b> '+Math.round(tot/n):''}</td></tr>`; }
   v.innerHTML=h+'</tbody></table></div>';
 }
@@ -479,19 +484,40 @@ function playerDetail(p,rows){
   // per pull table
   const nm=k=>k.replace(/^Elixir of (the )?/,'').replace(/ Elixir$/,'').replace(/^Flask of (the )?/,'');
   const yes=(t,title)=>`<span class="chip ok" style="padding:1px 7px" title="${esc(title||t)}">${esc(t)}</span>`, no=t=>`<span class="chip miss" style="padding:1px 7px">${esc(t||'✗')}</span>`;
-  const tr=rows.map(({b,c})=>{ const keys=Object.keys(c.on);
+  const PCm=pullCounts()[p.name]||{};
+  const tr=rows.map(({b,c})=>{ const keys=Object.keys(c.on); const cnt=PCm[b.id]||{}; const dt=((b.deaths||[]).find(d=>d[0]===p.name)||[])[1];
     const fl=keys.find(k=>/^Flask of /.test(k)); const pots=keys.filter(k=>['Potion','Engineering'].includes(REP.cats[k])); const oil=keys.filter(k=>REP.cats[k]==='Weapon');
     const buffs=keys.filter(BUFFCAT);
     const pt=c.parts;
-    return `<tr><td style="white-space:nowrap"><span class="cell ${LCLS[c.L]}" style="display:inline-grid;width:34px;margin-right:8px;vertical-align:middle">${c.L}</span><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)} · ${c.score}/100${c.on.__tank?' · tanking':''}</div></td>
+    return `<tr><td style="white-space:nowrap"><span class="cell ${LCLS[c.L]}" style="display:inline-grid;width:34px;margin-right:8px;vertical-align:middle">${c.L}</span><b>${esc(b.name)}</b>${b.kill?'':' <span class="na">wipe</span>'}<div class="who">${esc(b.g.short)} · ${c.score}/100${c.on.__tank?' · tanking':''}${dt!=null?' · <b style="color:var(--bad)">died at '+mmss(dt)+'</b>':''}</div></td>
       <td>${fl?yes(nm(fl),fl):pt.Flask?'<span class="who">not used by top players</span>':no('no flask')}</td>
-      <td>${pots.length?pots.map(k=>yes(nm(k),k)).join(' ')+(healer&&pt.Potion<25?' '+no('no mana pot/rune'):''):no(healer?'no mana pot/rune':'none used')}</td>
+      <td>${pots.length?pots.map(k=>yes((cnt[k]>1?cnt[k]+'× ':'')+nm(k),k)).join(' ')+(healer&&pt.Potion<25?' '+no('no mana pot/rune'):''):no(healer?'no mana pot/rune':'none used')}</td>
       <td><b>${esc(pt.bTxt||'')}</b> <span class="who">${buffs.map(nm).join(', ')}</span>${c.miss.filter(m=>!m.vital).length?'<div>'+c.miss.filter(m=>!m.vital).map(m=>no(m.own?nm(m.item):m.slot)).join(' ')+'</div>':''}</td>
       <td>${pt.Food?yes('✓','Well Fed'):no()}</td>
       <td>${p.cls==='Hunter'&&!oil.length?'<span class="who">n/a</span>':oil.length?yes(nm(oil[0]),oil.join(', ')):no()}</td></tr>`; }).join('');
   return `<div class="panel" style="margin-top:14px;padding:12px 14px"><div style="font-weight:700;margin-bottom:4px">Where the points went <span class="who">· average ${Math.round(100-lostTot)}/100 per pull, ${lostTot.toFixed(1)} lost on average</span></div>${sum.map(bar).join('')}</div>
     <div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Used in these logs <span class="who">· ${money(goldTot)}</span></div>${used||'<span class="who">Nothing found.</span>'}</div>
+    ${gearPanel(p)}
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Fight</th><th>Flask</th><th>${healer?'Mana potion / rune':'Potion / rune / bomb'}</th><th>Elixirs / juju / drinks</th><th>Food</th><th>Oil</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+}
+function gearPanel(p){
+  const e=enchCheck(p); const ds=deathsOf(p);
+  const dl=ds.length?ds.map(d=>`<span class="chip miss">${esc(d.b.name)} · ${mmss(d.t)}${d.b.kill?'':' (wipe)'}</span>`).join(''):'<span class="chip ok" style="padding:1px 8px">No boss deaths</span>';
+  if(!e) return `<div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length}</span></div>${dl}</div>`;
+  const rows=e.gear.filter(x=>!['Neck','Finger','Trinket'].includes(x[0])||x[2]).map(([sl,item,en])=>{ const need=e.coreSlots.includes(sl)?'core':e.minorSlots.includes(sl)?'minor':'';
+    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}</td><td>${en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px">
+    <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Gear &amp; enchants <span class="who">· ${e.core.length?e.core.length+' core slot'+(e.core.length>1?'s':'')+' missing':'all core slots enchanted'}${e.minor.length?' · '+e.minor.join('/')+' without libram/arcanum':''} · from their last boss pull</span></div><table style="margin-top:6px">${rows}</table></div>
+    <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length} on boss pulls</span></div><div style="margin-top:6px">${dl}</div></div></div>`;
+}
+function renderBossGold(){
+  const pcm=pullCounts(); const by={};
+  for(const b of BOSSES){ const k=b.raid+'|'+b.name; const o=by[k]=by[k]||{raid:b.raid,name:b.name,pulls:0,kills:0,deaths:0,gold:0,items:{}}; o.pulls++; if(b.kill) o.kills++; o.deaths+=(b.deaths||[]).length;
+    for(const pm of Object.values(pcm)){ const c=pm[b.id]; if(!c) continue; for(const [it,q] of Object.entries(c)){ const v=price(it); if(v) o.gold+=v*q; o.items[it]=(o.items[it]||0)+q; } } }
+  const rows=Object.values(by).sort((a,b)=>b.gold-a.gold); const mx=Math.max(1,...rows.map(r=>r.gold));
+  document.querySelector('#tBoss tbody').innerHTML=rows.map(o=>`<tr><td style="white-space:nowrap"><b>${esc(o.name)}</b><div class="who">${esc(o.raid)}</div></td><td class="num">${o.pulls}${o.pulls>o.kills?` <span class="who">(${o.pulls-o.kills} wipe${o.pulls-o.kills>1?'s':''})</span>`:''}</td><td class="num">${o.deaths}</td>
+    <td class="num">${money(o.gold)}<div class="bar" style="margin-top:4px"><div style="width:${o.gold/mx*100}%;background:var(--gold)"></div></div></td>
+    <td>${Object.entries(o.items).sort((a,b)=>(price(b[0])||0)*b[1]-(price(a[0])||0)*a[1]).slice(0,3).map(([k,q])=>`<span class="chip plain">${icon(k)}${q}× ${esc(k)}</span>`).join('')}</td></tr>`).join('');
 }
 function renderCompare(){
   const box=document.getElementById('cmpBox'); const raids={};
@@ -518,13 +544,46 @@ function renderCompare(){
       <table><thead><tr><th>Player</th><th class="num">Grade</th><th class="num">Potion pulls</th><th class="num">Spent</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td style="white-space:nowrap">${pn(r.p)}<div class="who">${esc(r.p.specX||'')} ${esc(r.p.cls)} · ${r.n} pulls</div></td><td class="num"><span class="grade g${LET(r.sc)[0]}">${LET(r.sc)}</span><div class="who">${r.sc}</div></td><td class="num">${Math.round(r.pot*100)}%</td><td class="num">${money(r.gold)}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div>`;
   }).join('');
 }
+// ---------- enchants, deaths, per-pull gold (ideas borrowed from the WoW Forever Raid Audit tool) ----------
+function enchCheck(p){
+  const g=p.gear; if(!g) return null;
+  const role=p.role, dw=['Rogue','Warrior','Shaman'].includes(p.cls)&&role==='Physical';
+  const core=['Chest','Wrist','Hands','Feet','Weapon'];
+  if(role==='Tank'||role==='Physical'||p.cls==='Hunter') core.push('Back');
+  if(role==='Tank'&&['Paladin','Warrior'].includes(p.cls)) core.push('Off-Hand');
+  if(dw&&g.some(x=>x[0]==='Off-Hand')) core.push('Off-Hand');
+  if(p.cls==='Hunter') core.push('Ranged / Relic');
+  const minor=['Head','Legs'];
+  const has=sl=>{ const r=g.find(x=>x[0]===sl); return !r||!!r[2]; }; // empty slot = nothing to enchant
+  return {core:core.filter(sl=>!has(sl)), minor:minor.filter(sl=>!has(sl)), gear:g, coreSlots:core, minorSlots:minor};
+}
+function enchCell(p){ const e=enchCheck(p); if(!e) return '<span class="who">no gear data</span>';
+  if(!e.core.length&&!e.minor.length) return '<span class="chip ok" style="padding:1px 8px">✓ all enchanted</span>';
+  return e.core.map(x=>`<span class="chip miss">${esc(x)}</span>`).join('')+e.minor.map(x=>`<span class="chip plain" title="Head/legs need a libram or arcanum">${esc(x)}*</span>`).join(''); }
+function deathsOf(p){ const out=[]; for(const bid of Object.keys(p.fights)){ const b=REP.bossInfo[bid]; (b&&b.deaths||[]).forEach(([n,t])=>{ if(n===p.name) out.push({bid,b,t}); }); } return out; }
+const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+// potion/rune/bomb counts per player per boss pull
+function pullCounts(){ const m={}; for(const rp of REP.players) for(const g of Object.values(rp.segs||{})){ const pc=g.pc||{}; (g.pb||[]).forEach((bid,i)=>{ for(const [k,a] of Object.entries(pc)) if(a[i]){ ((m[rp.name]=m[rp.name]||{})[bid]=m[rp.name][bid]||{})[k]=a[i]; } }); } return m; }
+function copyDiscord(){
+  const rows=[...P].sort((a,b)=>b.gr.score-a.gr.score);
+  const pad=(x,n)=>String(x).padEnd(n), lp=(x,n)=>String(x).padStart(n);
+  const lines=['**'+(REP.title||'Raid')+'** — consume audit ('+(MODE==='meta'?'Tryhard meta':'Normal')+')','```',
+    pad('#',3)+pad('Player',20)+pad('Grade',7)+lp('Flask',6)+lp('Pots',6)+lp('Died',5)+'  Enchants missing'];
+  rows.forEach((p,i)=>{ const e=enchCheck(p); lines.push(pad(i+1,3)+pad(p.name.slice(0,19),20)+pad(p.gr.L+' '+p.gr.score,7)+lp(Math.round(p.gr.flaskUp*100)+'%',6)+lp(Math.round(p.gr.potUp*100)+'%',6)+lp(deathsOf(p).length,5)+'  '+(e?(e.core.join(', ')||'-'):'?')); });
+  lines.push('```','Flask/Pots = % of boss pulls with a flask / a potion, rune or bomb. '+location.href.split('#')[0]);
+  const txt=lines.join('\n'); const msg=document.getElementById('discordMsg');
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>msg.textContent='Copied — paste it in Discord.').catch(()=>{ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); msg.textContent='Copied — paste it in Discord.';}catch(e){ msg.textContent='Copy failed.'; } ta.remove(); });
+}
 function renderGrades(){
+  const db=document.getElementById('discordBtn'); if(db) db.onclick=copyDiscord;
   const rows=[...P].sort((a,b)=>b.gr.score-a.gr.score);
   document.querySelector('#tGrades tbody').innerHTML=rows.map(p=>{ const g=p.gr; const pct=Math.round(g.match*100); const col=pct>=85?'var(--ok)':pct>=65?'var(--warn)':'var(--bad)';
     return `<tr><td>${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}${p.bosses<3?' · only '+p.bosses+' boss'+(p.bosses===1?'':'es'):''}</div></td>
     <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}</div></td>
     <td><div class="bar"><div style="width:${pct}%;background:${col}"></div></div><div class="who">${pct}%</div></td>
     <td class="num">${g.perBoss.toFixed(1)}</td>
+    <td class="num">${deathsOf(p).length||'<span class="who">0</span>'}</td>
+    <td>${enchCell(p)}</td>
     <td>${g.usual.length?g.usual.map(u=>`<span class="chip miss">${esc(u.slot)}${u.pct!=null?` <span style="opacity:.7">${u.pct}% of fights</span>`:''}</span>`).join(''):'<span class="who">Nothing regularly missing</span>'}</td></tr>`; }).join('');
 }
 function spendAll(){

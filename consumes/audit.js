@@ -96,12 +96,20 @@
       }
       // weapon oils/stones: read the temporary enchant from the gear panel at each boss pull (catches oil put on before logging)
       const WT = { 'Sharpened +8': 'Dense Sharpening Stone', 'Weighted +8': 'Dense Weightstone', 'Critical +2%': 'Elemental Sharpening Stone' };
-      const wOn = {}; const wN = {};
+      const wOn = {}; const wN = {}; const pc = {}; let gear = null;
       for (let i = 0; i < pf.length; i++) {
         const f = pf[i];
         try {
           const t = await fetch(`/reports/summary/${CODE}/${f.id}/${f.s}/${f.e}/${p.id}/0/Any/0/-1.0.-1.-1/0/0`).then(r => r.text());
           const d = new DOMParser().parseFromString(t, 'text/html');
+          const gg = [];
+          for (const r of d.querySelectorAll('tr')) { // gear + permanent enchants (kept from their last boss pull)
+            if (r.children.length < 3) continue; const sl = r.children[1].innerText.trim();
+            if (!/^(Head|Neck|Shoulder|Chest|Waist|Legs|Feet|Wrist|Hands|Back|Weapon|Off-Hand|Ranged \/ Relic|Finger|Trinket)$/.test(sl)) continue;
+            const en = [...r.lastElementChild.querySelectorAll('span')].map(x => x.innerText.trim()).filter(x => x && !WT[x] && !/Oil$/.test(x));
+            gg.push([sl, r.children[2].innerText.trim(), en[0] || '']);
+          }
+          if (gg.length) gear = gg;
           for (const r of d.querySelectorAll('tr')) {
             if (r.children.length < 3 || !/^(Weapon|Off-Hand|Main Hand|Two-Hand|One-Hand)$/.test(r.children[1].innerText.trim())) continue;
             for (const sp of r.lastElementChild.querySelectorAll('span')) {
@@ -116,6 +124,7 @@
           for (const r of d.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
             const id = r.id.split('-')[3]; if (!M[id] || !['Potion', 'Engineering'].includes(M[id][1])) continue;
             const n = M[id][0]; cats[n] = M[id][1]; const cur = onMap[n] || '0'.repeat(pf.length); onMap[n] = cur.slice(0, i) + '1' + cur.slice(i + 1);
+            (pc[n] = pc[n] || pf.map(() => 0))[i] = parseInt(r.children[1].innerText.replace(/,/g, '')) || 1;
           }
         } catch (e) {}
       }
@@ -125,7 +134,8 @@
         up[n] = Math.round(on.filter(Boolean).length / pf.length * 100) / 100;
         it.buff = { cat: 'Weapon', on, pf, mult: wN[n] };
       }
-      if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, S: g.S };
+      if (Object.keys(items).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, raw: items, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap, pc, S: g.S };
+      if (gear) byP[p.name].gear = gear;
       done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
     let done = 0; const queue = jobs.slice();
@@ -154,6 +164,9 @@
     }
     const out = Object.values(byP).filter(p => Object.keys(p.segs).length).sort((a, b) => a.name.localeCompare(b.name));
     const title = document.title.replace(/\s*\|.*$/, '').replace(/^.*Report:\s*/, '').trim();
+    say('Checking deaths…');
+    for (const [bid, b] of Object.entries(bossInfo)) { const f = segs.flatMap(g => g.bosses).find(x => CODE + ':' + x.id === bid); if (!f) continue;
+      try { const j = await fetch(`/reports/deaths-menu/${CODE}/${f.id}/${f.s}/${f.e}/0/0/0/-1.0.-1.-1/0/Any/0`).then(r => r.json()); b.deaths = j.entries.map(e => [e.name, Math.round((e.timestamp - f.s) / 1000)]); } catch (e) {} }
     const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
     const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
