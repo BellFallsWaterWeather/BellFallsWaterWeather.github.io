@@ -61,6 +61,28 @@ tbody tr:hover{background:#1a1e27}
 .meter{height:6px;border-radius:3px;background:#2a2f3a;overflow:hidden;min-width:70px}.meter div{height:100%;background:var(--gold)}
 .tips{color:var(--mut);font-size:13px}
 .rubric{color:var(--mut);font-size:13px;margin:0 0 10px}
+.ico{width:22px;height:22px;border-radius:5px;vertical-align:middle;margin-right:7px;border:1px solid #000;box-shadow:0 0 0 1px #3a3f4b}
+.load{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 16px 14px}
+.slot{position:relative;width:46px;height:46px;border-radius:8px;border:1px solid #000;box-shadow:0 0 0 1px #3a3f4b;background:#222 center/cover}
+.slot b{position:absolute;right:2px;bottom:0;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000;color:#fff}
+.slot.miss{filter:grayscale(1);opacity:.35}
+.slot.miss:after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff6f7d;font-size:26px;font-weight:800;text-shadow:0 0 4px #000}
+.slot .dotc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#ddd;text-align:center;line-height:1.1;padding:2px}
+.mx{border-collapse:separate;border-spacing:3px}
+.mx th{font-size:11px;text-transform:none;letter-spacing:0;color:var(--mut);padding:2px;vertical-align:bottom;height:120px;cursor:default}
+.mx th div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;margin:0 auto}
+.mx th.raid{height:auto;text-align:center;color:var(--text);font-size:12px;border-bottom:1px solid var(--line)}
+.mx td{padding:0;border:0}
+.mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
+.cell{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer}
+.c0{background:#1f3b26;color:#7bd88f}.c1{background:#4a3d1c;color:#f0c94a}.c2{background:#4a1f25;color:#ff8a95}.cx{background:transparent;cursor:default}
+.cell.sel{outline:2px solid #fff}
+.mx td.tot{padding-left:8px;color:var(--mut);font-size:13px;white-space:nowrap}
+.mx tfoot td{color:var(--mut);font-size:11px;text-align:center}
+#fdetail{margin-top:12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin:4px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:4px}
 @media(max-width:640px){.pl summary{grid-template-columns:1fr auto}.pl summary .cnt{display:none}h1{font-size:23px}}
 </style>
 </head>
@@ -88,8 +110,9 @@ tbody tr:hover{background:#1a1e27}
         <h2 id="rTitle" style="margin-bottom:2px"></h2>
         <div class="src" id="rSrc"></div>
       </div>
-      <div class="row"><a class="btn ghost" id="share" href="#">Copy share link</a><a class="btn ghost" id="csv" href="#">Download CSV</a></div>
+      <div class="row"><a class="btn ghost" id="mergeBtn" href="#">Merge another log</a><a class="btn ghost" id="share" href="#">Copy share link</a><a class="btn ghost" id="csv" href="#">Download CSV</a></div>
     </div>
+    <div class="msg" id="msg2"></div>
     <div class="cards" id="cards" style="margin-top:16px"></div>
 
     <h2>Grades</h2>
@@ -97,6 +120,11 @@ tbody tr:hover{background:#1a1e27}
     <div class="panel scroll" style="padding:4px 8px">
       <table id="tGrades"><thead><tr><th>Player</th><th>Role</th><th class="num">Grade</th><th>Flask</th><th>Buffs</th><th class="num">Pots &amp; sappers / boss</th><th>Extras</th><th>What to fix</th></tr></thead><tbody></tbody></table>
     </div>
+
+    <h2>Fight by fight</h2>
+    <div class="rubric">Each player's usual buffs are the flask, elixirs, juju and drinks they kept up on most bosses. A square shows how many of those were missing on that pull. Click a square to see what was missing.</div>
+    <div class="legend"><span><i class="c0"></i>all up</span><span><i class="c1"></i>1 missing</span><span><i class="c2"></i>2+ missing</span><span><i style="border:1px dashed #3a3f4b"></i>not in the fight</span></div>
+    <div class="panel scroll" style="padding:10px"><table class="mx" id="mx"></table><div id="fdetail"></div></div>
 
     <h2>By consumable</h2>
     <div class="chips" id="chips"></div>
@@ -148,15 +176,89 @@ document.getElementById('go').onclick=async()=>{
 async function boot(){
   try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
   renderPrices();
-  const h=location.hash.match(/#d=(.+)$/); const q=new URLSearchParams(location.search).get('r');
-  if(h){ try{ REP=JSON.parse(decodeURIComponent(escape(atob(h[1])))); }catch(e){ say('Couldn\'t read that audit link.'); } }
+  const h=location.hash.match(/#([dm])=(.+)$/); const q=new URLSearchParams(location.search).get('r');
+  const dec=x=>JSON.parse(decodeURIComponent(escape(atob(x))));
+  let note='';
+  if(h){ try{ const got=dec(h[2]);
+      if(h[1]==='m'){ let base=null; try{ base=JSON.parse(localStorage.getItem('cauBase')||'null'); }catch(e){}
+        if(base){ const r=mergeReps(base,got); REP=r.rep; note=r.note; try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(e){}
+          history.replaceState(null,'',location.pathname+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))))); }
+        else { REP=got; note='There was no saved audit to merge into, so this log is shown on its own. Open the first log\'s audit, press “Merge another log”, then merge this one again.'; } }
+      else REP=got;
+    }catch(e){ say('Couldn\'t read that audit link.'); } }
   else if(q){ const r=await fetch('reports/'+q+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) REP=await r.json(); }
-  if(REP) render();
+  if(REP){ render(); if(note) document.getElementById('msg2').textContent=note; }
 }
 
+
+// v2 reports keep each player's numbers per raid (segs); flatten them for display
+function flat(p){
+  if(!p.segs) return p;
+  const items={}, w={}; let bosses=0;
+  for(const g of Object.values(p.segs)){ bosses+=g.bosses||0;
+    for(const [k,q] of Object.entries(g.items)) items[k]=(items[k]||0)+q; }
+  const up={};
+  for(const g of Object.values(p.segs)) for(const k of Object.keys(g.items)) if(!(k in up)){
+    let num=0,den=0; for(const h of Object.values(p.segs)){ const b=h.bosses||0; num+=((h.up||{})[k]||0)*b; den+=b; }
+    if(Object.values(p.segs).some(h=>(h.up||{})[k]!=null)) up[k]=den?Math.round(num/den*100)/100:0; }
+  const fights={};
+  for(const g of Object.values(p.segs)) (g.pb||[]).forEach((bid,i)=>{ const on={}; for(const [k,str] of Object.entries(g.on||{})) on[k]=str[i]==='1'; fights[bid]=on; });
+  return {...p,items,up,bosses,fights};
+}
+const ICONBASE='https://assets.rpglogs.com/img/warcraft/abilities/';
+function icon(n,cls='ico'){ const f=(REP.icons||{})[n]; return f?`<img class="${cls}" src="${ICONBASE}${esc(f)}" alt="">`:`<span class="dot" style="background:var(--${REP.cats[n]||'Potion'})"></span>`; }
+function kitOf(p){ return Object.keys(p.items).filter(n=>['Flask','Elixir','Juju','Drink'].includes(REP.cats[n])&&(p.up||{})[n]>=0.5&&!/Minor Force/.test(n)); }
+let SEL=null;
+function renderMatrix(){
+  const ps=REP.players.map(flat).filter(p=>p.fights&&Object.keys(p.fights).length);
+  const el=document.getElementById('mx');
+  if(!ps.length){ el.innerHTML='<tr><td class="who">Fight-by-fight data needs an audit made with the current bookmarklet.</td></tr>'; return; }
+  const used=new Set(); ps.forEach(p=>Object.keys(p.fights).forEach(b=>used.add(b)));
+  const order=[...(REP.merged||[REP.code])];
+  const B=Object.entries(REP.bossInfo||{}).filter(([k])=>used.has(k)).sort((x,y)=>order.indexOf(x[0].split(':')[0])-order.indexOf(y[0].split(':')[0])||x[1].t-y[1].t);
+  const groups=[]; for(const [k,b] of B){ const key=b.raid+'|'+k.split(':')[0]; if(!groups.length||groups[groups.length-1].key!==key) groups.push({key,raid:b.raid,n:0}); groups[groups.length-1].n++; }
+  const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
+  ps.sort((a,b)=>(roleOrder[roleOf(a)]-roleOrder[roleOf(b)])||a.name.localeCompare(b.name));
+  const miss=(p,k)=>{ const on=p.fights[k]; if(!on) return null; return kitOf(p).filter(n=>!on[n]); };
+  let h='<thead><tr><th></th>'+groups.map(g=>`<th class="raid" colspan="${g.n}">${esc(g.raid)}</th>`).join('')+'<th></th></tr><tr><th></th>'+B.map(([k,b])=>`<th title="${esc(b.name)}${b.kill?'':' (wipe)'}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
+  for(const p of ps){ let tot=0;
+    h+=`<tr><td class="nm" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</td>`+B.map(([k,b])=>{ const m=miss(p,k); if(m===null) return '<td><div class="cell cx" style="border:1px dashed #262b35"></div></td>'; tot+=m.length;
+      const c=m.length===0?'c0':m.length===1?'c1':'c2'; const sel=SEL&&SEL[0]===p.name&&SEL[1]===k?' sel':'';
+      return `<td><div class="cell ${c}${sel}" data-p="${esc(p.name)}" data-b="${esc(k)}" title="${esc(b.name)}: ${m.length?'missing '+esc(m.join(', ')):'everything up'}">${m.length?m.length:'✓'}</div></td>`; }).join('')+`<td class="tot">${tot?tot+' missed':'perfect'}</td></tr>`; }
+  h+='</tbody><tfoot><tr><td></td>'+B.map(([k])=>{ const n=ps.filter(p=>{const m=miss(p,k);return m&&m.length;}).length; return `<td>${n||''}</td>`; }).join('')+'<td></td></tr></tfoot>';
+  el.innerHTML=h;
+  el.querySelectorAll('.cell[data-p]').forEach(c=>c.onclick=()=>{ SEL=[c.dataset.p,c.dataset.b]; renderMatrix(); });
+  const d=document.getElementById('fdetail');
+  if(SEL){ const p=ps.find(x=>x.name===SEL[0]); const b=(REP.bossInfo||{})[SEL[1]]; const on=p&&p.fights[SEL[1]];
+    if(p&&b&&on){ const kit=kitOf(p); const extra=Object.keys(on).filter(n=>on[n]&&!kit.includes(n));
+      d.innerHTML=`<div style="font-weight:700;margin-bottom:6px"><span style="color:${CLS[p.cls]}">${esc(p.name)}</span> on ${esc(b.name)}${b.kill?'':' (wipe)'}</div><div class="load" style="padding:0">`+
+        kit.map(n=>`<div class="slot ${on[n]?'':'miss'}" title="${esc(n)}${on[n]?'':' – missing'}" style="${(REP.icons||{})[n]?`background-image:url(${ICONBASE}${esc(REP.icons[n])})`:''}">${(REP.icons||{})[n]?'':`<span class="dotc">${esc(n)}</span>`}</div>`).join('')+
+        extra.map(n=>`<div class="slot" title="${esc(n)} (extra)" style="${(REP.icons||{})[n]?`background-image:url(${ICONBASE}${esc(REP.icons[n])})`:''};opacity:.8">${(REP.icons||{})[n]?'':`<span class="dotc">${esc(n)}</span>`}</div>`).join('')+
+        `</div><div class="who" style="margin-top:6px">${kit.filter(n=>!on[n]).length?'Missing: '+kit.filter(n=>!on[n]).map(esc).join(', '):'All usual buffs were up.'}</div>`; }
+  } else d.innerHTML='<div class="who">Click a square to see the buffs for that player and fight.</div>';
+}
+function asSegs(rep){ return rep.players.map(p=>p.segs?JSON.parse(JSON.stringify(p)):{name:p.name,cls:p.cls,spec:p.spec||'',segs:{'All raids':{bosses:p.bosses||0,items:{...p.items},up:{...(p.up||{})}}}}); }
+function mergeReps(a,b){
+  const codes=[...(a.merged||[a.code])];
+  if(codes.includes(b.code)) return {rep:a,note:'That log is already part of this audit.'};
+  const A=asSegs(a), byName=Object.fromEntries(A.map(p=>[p.name,p]));
+  let added=0, skipped=0;
+  for(const p of asSegs(b)){
+    const t=byName[p.name];
+    if(!t){ A.push(p); byName[p.name]=p; added+=Object.keys(p.segs).length; continue; }
+    if(!t.spec&&p.spec) t.spec=p.spec;
+    for(const [k,g] of Object.entries(p.segs)){
+      if(t.segs[k]||t.segs['All raids']&&k!=='All raids'&&!a.players.some(x=>x.segs)){ skipped++; continue; }
+      t.segs[k]=g; added++; }
+  }
+  A.sort((x,y)=>x.name.localeCompare(y.name));
+  const zones=[...new Set([...(a.zones||'').split(', '),...(b.zones||'').split(', ')].filter(Boolean))].join(', ');
+  return {rep:{v:2,code:a.code,merged:[...codes,b.code],title:(a.title||a.code)+' + '+(b.title||b.code),zones,generated:new Date().toISOString().slice(0,10),players:A,cats:{...a.cats,...b.cats},icons:{...(a.icons||{}),...(b.icons||{})},bossInfo:{...(a.bossInfo||{}),...(b.bossInfo||{})}},
+    note:`Merged ${b.code}: added ${added} raid${added===1?'':'s'} of player data, skipped ${skipped} already counted (same raid in both logs).`};
+}
 function compute(){
   const items={}, players=[];
-  for(const p of REP.players){
+  for(const p of REP.players.map(flat)){
     let spend=0, n=0, unpriced=0; const list=[];
     for(const [k,q] of Object.entries(p.items)){
       const cat=REP.cats[k]||'Potion'; if(offCats.has(cat)) continue;
@@ -195,20 +297,24 @@ function render(){
   items.sort((a,b)=>{const x=a[sortK],y=b[sortK]; if(sortK==='name') return sortDir*String(x).localeCompare(String(y)); return sortDir*(((x??-1))-((y??-1)));});
   const maxT=Math.max(1,...items.map(i=>i.total));
   document.querySelector('#tItems tbody').innerHTML=items.map(i=>`<tr>
-    <td><span class="dot" style="background:var(--${i.cat})"></span>${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td>
+    <td>${icon(i.name)}${esc(i.name)}${PRICES.notes&&PRICES.notes[i.name]?`<div class="who">${esc(PRICES.notes[i.name])}</div>`:''}</td>
     <td class="num">${i.qty}</td><td class="num">${money(i.each)}</td>
     <td class="num">${i.each==null?'—':money(i.total)}<div class="bar" style="width:${(i.total/maxT*100).toFixed(1)}%;margin-left:auto;margin-top:4px"></div></td>
     <td class="who">${i.who.sort((a,b)=>b[2]-a[2]).map(([n,c,q])=>`<b style="color:${CLS[c]||'#fff'}">${esc(n)}</b> ${q}`).join(' · ')}</td></tr>`).join('');
   document.querySelectorAll('#tItems th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=k==='name'?1:-1;} render();});
   renderGrades();
+  renderMatrix();
   // players
   players.sort((a,b)=>b.spend-a.spend);
   document.getElementById('players').innerHTML=players.map(p=>`<details class="pl"><summary>
-      <div><span class="name" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</span><span class="cls">${esc(p.cls)}</span></div>
+      <div>${(()=>{const g=grade(p);return `<span class="grade g${g.L[0]}" style="font-size:12px;min-width:30px;margin-right:8px">${g.L}</span>`})()}<span class="name" style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</span><span class="cls">${esc(p.spec||p.cls)}</span></div>
       <div class="who cnt">${p.n} used${p.unpriced?` · ${p.unpriced} unpriced`:''}</div>
       <div style="text-align:right;min-width:120px">${money(p.spend)}</div></summary>
-      <div class="items">${p.list.map(x=>`<div><span><span class="dot" style="background:var(--${x.cat})"></span>${x.q}× ${esc(x.k)}</span><span>${x.tot==null?'<span class="na">n/a</span>':money(x.tot)}</span></div>`).join('')}</div></details>`).join('');
+      <div class="load">${p.list.map(x=>`<div class="slot" title="${esc(x.k)} ×${x.q}${x.tot!=null?' · '+plain(x.tot)+'g':''}" style="${(REP.icons||{})[x.k]?`background-image:url(${ICONBASE}${esc(REP.icons[x.k])})`:''}">${(REP.icons||{})[x.k]?'':`<span class="dotc">${esc(x.k)}</span>`}<b>${x.q}</b></div>`).join('')}</div>
+      <div class="items">${p.list.map(x=>`<div><span>${icon(x.k)}${x.q}× ${esc(x.k)}</span><span>${x.tot==null?'<span class="na">n/a</span>':money(x.tot)}</span></div>`).join('')}</div></details>`).join('');
   document.getElementById('method').innerHTML=`${REP.merged?'Merged logs: the first log in full, plus only the Barrow Deeps group from the second (the Onyxia and Hyjal pulls in both logs are the same, so they are counted once). ':''}How it's counted: potions, runes, bombs, sappers, oils and stones are counted from every use in the log (bosses and trash). Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls: each unbroken stretch counts as one per buff length (flask 2 h, elixir 1 h, Firewater/juju 30 min, Rumsey 15 min), and a fresh one after a buff drops (for example after a death). ${unp.length?`Not priced (none on the AH): ${unp.map(i=>esc(i.name)).join(', ')}.`:''}`;
+  document.getElementById('mergeBtn').onclick=e=>{e.preventDefault(); try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(err){}
+    document.getElementById('msg2').innerHTML='Saved. Now open the other log on Warcraft Logs, click your <b>Consume Audit</b> bookmark, and press <b>Merge into saved audit</b>.';};
   document.getElementById('share').onclick=e=>{e.preventDefault(); const u=(new URLSearchParams(location.search).get('r'))?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP)))); navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
   document.getElementById('csv').onclick=e=>{e.preventDefault(); const rows=[['Player','Class','Consumable','Category','Qty','Price each (g)','Total (g)']];
     for(const p of players) for(const x of p.list) rows.push([p.name,p.cls,x.k,x.cat,x.q,plain(x.each),plain(x.tot)]);
@@ -256,7 +362,7 @@ function grade(p){
   return {role,score,L,flaskUp,flasks,kept,tgt,perBoss,weapon,extra,tips};
 }
 function renderGrades(){
-  const rows=REP.players.map(p=>({p,g:grade(p)})).sort((a,b)=>b.g.score-a.g.score);
+  const rows=REP.players.map(flat).map(p=>({p,g:grade(p)})).sort((a,b)=>b.g.score-a.g.score);
   document.querySelector('#tGrades tbody').innerHTML=rows.map(({p,g})=>`<tr>
     <td><b style="color:${CLS[p.cls]||'#fff'}">${esc(p.name)}</b><div class="who">${esc(p.spec||p.cls)}</div></td>
     <td class="who">${g.role}</td>

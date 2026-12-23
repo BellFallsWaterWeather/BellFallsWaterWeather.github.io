@@ -29,36 +29,49 @@
   const SPECIAL = { 'Rumsey Rum Black Label':15, "Kreeg's Stout Beatdown":15, 'Gordok Green Grog':15, 'Juju Might':10, 'Juju Ember':10, 'Juju Chill':10, 'Juju Escape':10, 'Juju Flurry':0.4, 'Noggenfogger Elixir':10, 'Elixir of Minor Force':30 };
   const BUFF = new Set(['Flask','Elixir','Juju','Drink']);
 
+  const INST = z => /Hyjal|Rootspire|Undergrove|Pinnacle of the Dream/.test(z || '') ? 'Hyjal Summit' : (z || '');
   try {
     say('Reading report <b>' + CODE + '</b>…');
     const fp = await fetch(`/reports/fights-and-participants/${CODE}/0?lang=en&`).then(r => r.json());
-    const END = fp.fights[fp.fights.length - 1].end_time;
     const players = fp.friendlies.filter(f => !['Pet', 'NPC'].includes(f.type));
-    const bosses = fp.fights.filter(f => f.boss > 0).map(f => ({ id: f.id, s: f.start_time, e: f.end_time }));
-    const zones = [...new Set(fp.fights.map(f => f.zoneName).filter(Boolean))].join(', ');
-    const out = []; const cats = {}; let done = 0;
-    const one = async (p) => {
+    // split the log into raids (contiguous runs of fights in the same instance)
+    const segs = []; let last = null;
+    for (const f of fp.fights) {
+      let k = INST(f.zoneName); if (!k) k = /Onyx/.test(f.name || '') ? "Onyxia's Lair" : (last ? last.key : 'Other');
+      if (!last || last.key !== k) { last = { key: k, fights: [] }; segs.push(last); }
+      last.fights.push(f);
+    }
+    for (const g of segs) { g.S = g.fights[0].start_time; g.E = g.fights[g.fights.length - 1].end_time; g.ids = new Set(g.fights.map(f => f.id)); g.bosses = g.fights.filter(f => f.boss > 0).map(f => ({ id: f.id, s: f.start_time, e: f.end_time })); }
+    const zones = [...new Set(segs.map(g => g.key))].join(', ');
+    const cats = {}; const icons = {}; const jobs = []; const byP = {};
+    const bossInfo = {}; for (const g of segs) for (const f of g.fights) if (f.boss > 0) bossInfo[CODE + ':' + f.id] = { name: f.name, kill: !!f.kill, raid: g.key, t: f.start_time };
+    const ico = (r, n) => { const im = r.querySelector('img[src*="/abilities/"]'); if (im && !icons[n]) icons[n] = (im.getAttribute('src').match(/abilities\/([^?"]+)/) || [])[1]; };
+    for (const p of players) {
       const part = new Set(String(p.fights).split('.').filter(Boolean).map(Number));
-      const pf = bosses.filter(f => part.has(f.id));
-      const items = {}; const up = {};
+      byP[p.name] = { name: p.name, cls: p.type, spec: String(p.icon || '').split('-')[1] || '', segs: {} };
+      for (const g of segs) if ([...g.ids].some(id => part.has(id))) jobs.push({ p, g, pf: g.bosses.filter(f => part.has(f.id)) });
+    }
+    const one = async ({ p, g, pf }) => {
+      const items = {}; const up = {}; const onMap = {}; const { S, E } = g;
       const add = (n, c) => { cats[n] = c; return items[n] = items[n] || { casts: 0, est: 0 }; };
-      const ct = await fetch(`/reports/table/casts/${CODE}/0/0/${END}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
+      const ct = await fetch(`/reports/table/casts/${CODE}/0/${S}/${E}/ability/0/${p.id}/0/0/0/0/-1.0.-1.-1/0/Any/Any/2/-1`).then(r => r.text());
       const cd = new DOMParser().parseFromString(ct, 'text/html');
       for (const r of cd.querySelectorAll('#main-table-0 tbody > tr[id^="main-table-row-"]')) {
         const id = r.id.split('-')[3]; if (!M[id]) continue;
-        add(M[id][0], M[id][1]).casts += parseInt(r.children[1].innerText.replace(/,/g, '')) || 0;
+        ico(r, M[id][0]); add(M[id][0], M[id][1]).casts += parseInt(r.children[1].innerText.replace(/,/g, '')) || 0;
       }
-      const at = await fetch(`/reports/auras/${CODE}/0/0/${END}/buffs/0/${p.id}/0/0/0/source/0/-1.0.-1.-1/0/Any/Any/0`).then(r => r.text());
+      const at = await fetch(`/reports/auras/${CODE}/0/${S}/${E}/buffs/0/${p.id}/0/0/0/source/0/-1.0.-1.-1/0/Any/Any/0`).then(r => r.text());
       const ad = new DOMParser().parseFromString(at, 'text/html');
       for (const r of ad.querySelectorAll('table[id^="main-table-"] tbody > tr')) {
         const a = r.querySelector('[onload*="setAbilityFilter("]'); if (!a) continue;
         const id = (a.getAttribute('onload').match(/setAbilityFilter\((\d+)/) || [])[1]; if (!M[id]) continue;
-        const [name, cat] = M[id]; const it = add(name, cat);
-        const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [l / 100 * END, (l + w) / 100 * END]; });
+        const [name, cat] = M[id]; const it = add(name, cat); ico(r, name);
+        const pcs = [...r.querySelectorAll('.bar-piece')].map(x => { const l = parseFloat(x.style.left), w = parseFloat(x.style.width); return [S + l / 100 * (E - S), S + (l + w) / 100 * (E - S)]; });
         let est = 1;
         if (BUFF.has(cat) && pcs.length && pf.length) {
           const len = (SPECIAL[name] ?? LEN[cat]) * 60000;
           const on = pf.map(f => pcs.some(([s, e]) => e > f.s + 500 && s < f.e - 500));
+          onMap[name] = on.map(b => b ? 1 : 0).join('');
           up[name] = Math.max(up[name] || 0, Math.round(on.filter(Boolean).length / pf.length * 100) / 100);
           let n = 0, s0 = null, e0 = null;
           for (let i = 0; i < pf.length; i++) {
@@ -71,21 +84,21 @@
         it.est = Math.max(it.est, est);
       }
       const fin = {}; for (const [k, x] of Object.entries(items)) fin[k] = Math.max(x.casts, x.est, 1);
-      const spec = String(p.icon || '').split('-')[1] || '';
-      out.push({ name: p.name, cls: p.type, spec, bosses: pf.length, items: fin, up });
-      done++; say('Counting consumables… ' + done + ' / ' + players.length + ' players');
+      if (Object.keys(fin).length || pf.length) byP[p.name].segs[g.key] = { bosses: pf.length, items: fin, up, pb: pf.map(f => CODE + ':' + f.id), on: onMap };
+      done++; say('Counting consumables… ' + Math.round(done / jobs.length * 100) + '%');
     };
-    const queue = players.slice();
+    let done = 0; const queue = jobs.slice();
     await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()); }));
-    out.sort((a, b) => a.name.localeCompare(b.name));
+    const out = Object.values(byP).filter(p => Object.keys(p.segs).length).sort((a, b) => a.name.localeCompare(b.name));
     const title = document.title.replace(/\s*\|.*$/, '').replace(/^.*Report:\s*/, '').trim();
-    const rep = { code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats };
-    const json = JSON.stringify(rep);
-    const data = btoa(unescape(encodeURIComponent(json)));
-    const url = SITE + '#d=' + data;
-    const count = out.reduce((s, p) => s + Object.values(p.items).reduce((a, b) => a + b, 0), 0);
-    say('Done: <b>' + count + '</b> consumables across <b>' + out.length + '</b> players.<br>' +
-      '<a id="cauOpen" href="' + url + '" target="_blank" style="display:inline-block;margin-top:10px;padding:8px 14px;border-radius:8px;background:#f0c94a;color:#14161c;font-weight:700;text-decoration:none">Open priced audit →</a>' + closeBtn());
+    const rep = { v: 2, code: CODE, title, zones, generated: new Date().toISOString().slice(0, 10), players: out, cats, icons, bossInfo };
+    const data = btoa(unescape(encodeURIComponent(JSON.stringify(rep))));
+    const count = out.reduce((s, p) => s + Object.values(p.segs).reduce((a, g) => a + Object.values(g.items).reduce((x, y) => x + y, 0), 0), 0);
+    const btn = 'display:inline-block;margin:10px 8px 0 0;padding:8px 14px;border-radius:8px;font-weight:700;text-decoration:none;';
+    say('Done: <b>' + count + '</b> consumables across <b>' + out.length + '</b> players (' + zones + ').<br>' +
+      '<a href="' + SITE + '#d=' + data + '" target="_blank" style="' + btn + 'background:#f0c94a;color:#14161c">Open priced audit →</a>' +
+      '<a href="' + SITE + '#m=' + data + '" target="_blank" style="' + btn + 'background:transparent;color:#e8e6e3;border:1px solid #3a3f4b">Merge into saved audit</a>' +
+      '<div style="color:#9aa3b2;font-size:12px;margin-top:8px">Merge adds this log to the audit you pressed “Merge another log” on. Raids already counted for a player are skipped.</div>' + closeBtn());
     wireClose();
   } catch (e) {
     say('Something went wrong reading this report: ' + String(e && e.message || e) + closeBtn());
