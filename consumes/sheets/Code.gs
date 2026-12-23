@@ -193,6 +193,13 @@ function scan(CODE, say) {
     // how many pulls they wore a different set (4+ core slots changed)
     players.push(pl);
   }
+  // item names the name table doesn't have (older items): ask Warcraft Logs
+  const missIds = new Set(); players.forEach(p => (p.gear || []).forEach(g => { const m = /^Item (\d+)$/.exec(g[1]); if (m) missIds.add(m[1]); }));
+  const idl = [...missIds], itemName = {};
+  for (let i = 0; i < idl.length; i += 60) {
+    try { const d = gql('{gameData{' + idl.slice(i, i + 60).map(x => 'i' + x + ':item(id:' + x + '){name}').join(' ') + '}}'); for (const [k, v] of Object.entries(d.gameData || {})) if (v && v.name) itemName[k.slice(1)] = v.name; } catch (e) {}
+  }
+  players.forEach(p => (p.gear || []).forEach(g => { const m = /^Item (\d+)$/.exec(g[1]); if (m && itemName[m[1]]) g[1] = itemName[m[1]]; }));
   // estimate how many flasks / elixirs / juju / oils were used from how long they were up
   for (const pl of players) {
     const segList = Object.entries(pl.segs).sort((x, y) => x[1].S - y[1].S);
