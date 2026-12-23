@@ -175,7 +175,7 @@ function compute(){
 function render(){
   document.getElementById('report').classList.remove('hide');
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
-  document.getElementById('rSrc').innerHTML=`<a href="https://forever.warcraftlogs.com/reports/${esc(REP.code)}" target="_blank">${esc(REP.code)}</a>${REP.zones?' · '+esc(REP.zones):''} · ${REP.players.length} players · prices ${esc(PRICES.realm||'')} ${PRICES.updated?'('+esc(PRICES.updated)+')':''}`;
+  document.getElementById('rSrc').innerHTML=`${(REP.merged||[REP.code]).map(c=>`<a href="https://forever.warcraftlogs.com/reports/${esc(c)}" target="_blank">${esc(c)}</a>`).join(' + ')}${REP.zones?' · '+esc(REP.zones):''} · ${REP.players.length} players · prices ${esc(PRICES.realm||'')} ${PRICES.updated?'('+esc(PRICES.updated)+')':''}`;
   // chips
   const present=new Set(Object.values(REP.cats));
   document.getElementById('chips').innerHTML=CATS.filter(c=>present.has(c)).map(c=>`<span class="chip ${offCats.has(c)?'off':''}" data-c="${c}"><span class="dot" style="background:var(--${c})"></span>${CATNAME[c]}</span>`).join('');
@@ -208,7 +208,7 @@ function render(){
       <div class="who cnt">${p.n} used${p.unpriced?` · ${p.unpriced} unpriced`:''}</div>
       <div style="text-align:right;min-width:120px">${money(p.spend)}</div></summary>
       <div class="items">${p.list.map(x=>`<div><span><span class="dot" style="background:var(--${x.cat})"></span>${x.q}× ${esc(x.k)}</span><span>${x.tot==null?'<span class="na">n/a</span>':money(x.tot)}</span></div>`).join('')}</div></details>`).join('');
-  document.getElementById('method').innerHTML=`How it's counted: potions, runes, bombs, sappers, oils and stones are counted from every use in the log (bosses and trash). Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls: each unbroken stretch counts as one per buff length (flask 2 h, elixir 1 h, Firewater/juju 30 min, Rumsey 15 min), and a fresh one after a buff drops (for example after a death). ${unp.length?`Not priced (none on the AH): ${unp.map(i=>esc(i.name)).join(', ')}.`:''}`;
+  document.getElementById('method').innerHTML=`${REP.merged?'Merged logs: the first log in full, plus only the Barrow Deeps group from the second (the Onyxia and Hyjal pulls in both logs are the same, so they are counted once). ':''}How it's counted: potions, runes, bombs, sappers, oils and stones are counted from every use in the log (bosses and trash). Flasks, elixirs, juju and drinks are often taken before logging starts, so they're estimated from buff uptime on boss pulls: each unbroken stretch counts as one per buff length (flask 2 h, elixir 1 h, Firewater/juju 30 min, Rumsey 15 min), and a fresh one after a buff drops (for example after a death). ${unp.length?`Not priced (none on the AH): ${unp.map(i=>esc(i.name)).join(', ')}.`:''}`;
   document.getElementById('share').onclick=e=>{e.preventDefault(); const u=(new URLSearchParams(location.search).get('r'))?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP)))); navigator.clipboard.writeText(u).then(()=>{e.target.textContent='Link copied';setTimeout(()=>e.target.textContent='Copy share link',1500)});};
   document.getElementById('csv').onclick=e=>{e.preventDefault(); const rows=[['Player','Class','Consumable','Category','Qty','Price each (g)','Total (g)']];
     for(const p of players) for(const x of p.list) rows.push([p.name,p.cls,x.k,x.cat,x.q,plain(x.each),plain(x.tot)]);
@@ -221,6 +221,13 @@ const TANK=new Set(['Paladin-Protection','Warrior-Protection','Druid-Guardian'])
 const HEAL=new Set(['Paladin-Holy','Priest-Holy','Priest-Discipline','Druid-Restoration','Shaman-Restoration']);
 const CASTER=new Set(['Mage','Warlock','Priest-Shadow','Druid-Balance','Shaman-Elemental']);
 function roleOf(p){ const k=p.cls+'-'+(p.spec||''); if(TANK.has(k)) return 'Tank'; if(HEAL.has(k)) return 'Healer';
+  if(!p.spec){ // spec unknown (changed mid-raid): read it from what they drank
+    const h=n=>p.items[n]!=null, u=n=>(p.up||{})[n]??(h(n)?0.5:0);
+    if(h('Flask of the Titans')&&h('Greater Stoneshield Potion')) return 'Tank';
+    if(['Paladin','Warrior','Druid'].includes(p.cls)&&u('Elixir of the Phalanx')>=0.5&&(p.cls!=='Druid'||!h('Greater Arcane Elixir'))) return 'Tank';
+    if(h('Flask of Distilled Wisdom')||h("Greater Cleric's Elixir")) return 'Healer';
+    if(h('Greater Arcane Elixir')||h('Flask of Supreme Power')) return 'Caster';
+    return 'Physical'; }
   if(CASTER.has(p.cls)||CASTER.has(k)) return 'Caster'; if(['Warrior','Rogue','Hunter'].includes(p.cls)||/Feral|Enhancement|Retribution|Arms|Fury|Combat|Assassination|Subtlety|Marksmanship|Survival|Beast/.test(p.spec||'')) return 'Physical';
   if(p.cls==='Priest') return 'Healer'; return p.spec?'Caster':'Healer'; }
 const TARGET={Tank:5,Physical:3,Caster:3,Healer:2};
@@ -244,6 +251,7 @@ function grade(p){
   if(kept.length<tgt) tips.push(`${kept.length} of ${tgt} buffs kept up`);
   if(perBoss<1) tips.push(`${perBoss.toFixed(1)} pots per boss`);
   if(!weapon&&role!=='Healer') tips.push('No weapon oil/stone'); else if(!weapon) tips.push('No mana oil');
+  if((p.bosses||0)<3) tips.unshift(`Only on ${p.bosses||0} boss${p.bosses===1?'':'es'}, grade is rough`);
   return {role,score,L,flaskUp,flasks,kept,tgt,perBoss,weapon,extra,tips};
 }
 function renderGrades(){
