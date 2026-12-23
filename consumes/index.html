@@ -154,12 +154,12 @@ const SLOT={'Elixir of Greater Strength':'Strength','Juju Power':'Strength','Win
  'Elixir of Shadow Power':'Shadow power','Elixir of Nature Power':'Nature power','Elixir of Holy Power':'Holy power','Elixir of the Phalanx':'Armor',
  'Elixir of Superior Defense':'Armor','Elixir of Greater Fortitude':'Health','Greater Mageblood Elixir':'Mana regen','Lesser Mageblood Elixir':'Mana regen',
  "Greater Cleric's Elixir":'Healing power','Elixir of Greater Intellect':'Intellect','Juju Guile':'Intellect',"Troll's Blood Elixir":'Health regen',
- 'Elixir of Wicked Regeneration':'Health regen','Gift of Arthas':'Gift of Arthas','Rumsey Rum Black Label':'Drink',"Kreeg's Stout Beatdown":'Drink',
- 'Gordok Green Grog':'Drink','Well Fed':'Food','Major Spellblasting Potion':'Combat potion','Superior Spellblasting Potion':'Combat potion',
+ 'Elixir of Wicked Regeneration':'Health regen','Gift of Arthas':'Gift of Arthas','Rumsey Rum Black Label':'Rumsey Rum (or Kreeg\'s / Grog)',"Kreeg's Stout Beatdown":'Rumsey Rum (or Kreeg\'s / Grog)',
+ 'Gordok Green Grog':'Rumsey Rum (or Kreeg\'s / Grog)','Well Fed':'Food','Major Spellblasting Potion':'Combat potion','Superior Spellblasting Potion':'Combat potion',
  'Mighty Rage Potion':'Combat potion','Major Frenzy Potion':'Combat potion','Greater Stoneshield Potion':'Combat potion','Potion of Elemental Purging':'Combat potion',
  'Potion of Beast Slaying':'Combat potion'};
 const slotOf=n=>/^Flask of /.test(n)?'Flask':SLOT[n]||(REP&&REP.cats&&REP.cats[n]==='Weapon'?'Weapon':null);
-const SLOTORDER=['Flask','Food','Weapon','Drink','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
+const SLOTORDER=['Flask','Food','Weapon','Rumsey Rum (or Kreeg\'s / Grog)','Strength','Attack power','Agility & crit','Spell power','Fire power','Shadow power','Nature power','Holy power','Armor','Health','Gift of Arthas','Mana regen','Healing power','Intellect','Health regen','Combat potion'];
 let PRICES={prices:{},notes:{}}, BENCH={specs:{}}, REP=null, P=[], GROUPS=[], BOSSES=[];
 let MODE=(()=>{try{return localStorage.getItem('cauMode')||'std'}catch(e){return 'std'}})();
 
