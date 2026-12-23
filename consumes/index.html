@@ -128,6 +128,8 @@ details.gold[open]>summary:before{content:'▾ '}
     <div class="lead" id="gradeLead"></div>
     <div class="panel scroll" style="padding:4px 8px"><table id="tGrades"><thead><tr><th>Player</th><th class="num">Grade</th><th id="thUp">Average pull</th><th class="num">Pots &amp; sappers / boss</th><th>Most often missing</th></tr></thead><tbody></tbody></table></div>
 
+    <div id="cmpBox"></div>
+
     <details class="gold" id="goldBox"><summary>Gold spent</summary>
       <div class="lead">Priced at the lowest auction house buyout. Flasks, elixirs, juju and drinks taken before the log started are estimated from how long the buff was up.</div>
       <div class="hero" id="goldCards" style="margin-top:6px"></div>
@@ -392,7 +394,7 @@ function render(){
     sF.innerHTML='<option value="">All fights</option>'+list.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}${b.kill?'':' (wipe)'}${gi===''?' · '+esc(b.g.short):''}</option>`).join(''); };
   sR.onchange=()=>{ fillFights(); drawView(); }; sF.onchange=drawView; sP.onchange=drawView;
   fillFights(); drawView();
-  renderGrades(); renderGold();
+  renderGrades(); renderCompare(); renderGold();
   document.getElementById('mergeBtn').onclick=e=>{e.preventDefault(); try{localStorage.setItem('cauBase',JSON.stringify(REP));}catch(err){}
     document.getElementById('msg2').innerHTML='Saved. Now open the other log on Warcraft Logs, click your <b>Consume Audit</b> bookmark, and press <b>Merge into saved audit</b>.';};
   document.getElementById('share').onclick=e=>{e.preventDefault(); const q=new URLSearchParams(location.search).get('r'); const u=q?SITE+'?r='+REP.code:SITE+'#d='+btoa(unescape(encodeURIComponent(JSON.stringify(REP))));
@@ -456,6 +458,32 @@ function drawView(){
       return `<td><div class="cell ${LCLS[c.L]}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(show.b.id))})" title="${esc(col.name+'\n'+tip)}">${c.L}${mine.length>1?`<sup>${mine.length}</sup>`:''}</div></td>`; }).join('')+
       `<td class="tot">${n?'avg <b>'+LET(Math.round(tot/n))+'</b> '+Math.round(tot/n):''}</td></tr>`; }
   v.innerHTML=h+'</tbody></table></div>';
+}
+// raids run by more than one group (e.g. two Barrow Deeps 10-mans): grade everyone on that raid's pulls only, group vs group
+function renderCompare(){
+  const box=document.getElementById('cmpBox'); const raids={};
+  GROUPS.forEach(g=>(raids[g.raid]=raids[g.raid]||[]).push(g));
+  const multi=Object.entries(raids).filter(([,gs])=>gs.length>1);
+  if(!multi.length){ box.innerHTML=''; return; }
+  box.innerHTML=multi.map(([raid,gs])=>{
+    const cols=gs.map(g=>{
+      const ids=new Set(g.bosses.map(b=>b.id));
+      const rows=P.filter(p=>Object.keys(p.fights).some(b=>ids.has(b))).map(p=>{
+        let t=0,n=0,pot=0; g.bosses.forEach(b=>{ const c=checkFight(p,b.id); if(!c) return; t+=c.score; n++; if(!c.miss.some(m=>/^(Potion \/ rune \/ bomb|Mana potion \/ rune)$/.test(m.slot))) pot++; });
+        const rp=REP.players.find(x=>x.name===p.name); const it=(rp&&rp.segs[raid]&&rp.segs[raid].items)||{};
+        let gold=0; Object.entries(it).forEach(([k,q])=>{ const v=(PRICES.prices||{})[k]; if(v) gold+=v*q; });
+        const sc=n?Math.round(t/n):0; return {p,sc,n,gold,pot:n?pot/n:0};
+      }).sort((a,b)=>b.sc-a.sc||b.gold-a.gold);
+      const avg=rows.length?Math.round(rows.reduce((a,r)=>a+r.sc,0)/rows.length):0;
+      const gsum=rows.reduce((a,r)=>a+r.gold,0);
+      return {g,rows,avg,gsum};
+    });
+    const best=Math.max(...cols.map(c=>c.avg));
+    return `<h2>${esc(raid)}: group vs group</h2><div class="lead">Each player graded on their ${esc(raid)} boss pulls only (same per-pull scoring as above), with the gold they spent in that raid.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px">${cols.map(c=>`<div class="panel" style="padding:10px 12px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span class="grade g${LET(c.avg)[0]}">${LET(c.avg)}</span><div><b>Group ${c.g.idx}</b>${c.avg===best?' <span class="chip ok" style="padding:1px 8px">more effort</span>':''}<div class="who">average ${c.avg}/100 · ${money(c.gsum)} spent · ${money(c.gsum/Math.max(1,c.rows.length))} per player</div></div></div>
+      <table><thead><tr><th>Player</th><th class="num">Grade</th><th class="num">Potion pulls</th><th class="num">Spent</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td style="white-space:nowrap">${pn(r.p)}<div class="who">${esc(r.p.specX||'')} ${esc(r.p.cls)} · ${r.n} pulls</div></td><td class="num"><span class="grade g${LET(r.sc)[0]}">${LET(r.sc)}</span><div class="who">${r.sc}</div></td><td class="num">${Math.round(r.pot*100)}%</td><td class="num">${money(r.gold)}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div>`;
+  }).join('');
 }
 function renderGrades(){
   const rows=[...P].sort((a,b)=>b.gr.score-a.gr.score);
