@@ -63,7 +63,7 @@ tbody tr:hover{background:#1a1e27}
 .mx td{padding:0;border:0}
 .mx td.nm{padding:4px 10px 4px 0;white-space:nowrap;font-weight:600;font-size:14px}
 .cell{width:30px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer}
-.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.cx{border:1px dashed #262b35;cursor:default}
+.c0{background:var(--okbg);color:var(--ok)}.c1{background:var(--warnbg);color:var(--warn)}.c2{background:var(--badbg);color:var(--bad)}.cB{background:#26331f;color:#b8d86a}.cell{position:relative}.cell sup{position:absolute;top:-4px;right:-3px;font-size:9px;background:#0d0f14;color:var(--mut);border-radius:6px;padding:0 3px;line-height:12px}.cx{border:1px dashed #262b35;cursor:default}
 .mx td.tot{padding-left:8px;color:var(--mut);font-size:13px;white-space:nowrap}
 .pcard{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
 .big{font-size:44px;font-weight:800;line-height:1}
@@ -426,18 +426,26 @@ function drawView(){
       <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Player</th><th>${MODE==='meta'?'Missing (vs top players)':'Missing (vs their usual)'}</th><th>Had up</th></tr></thead><tbody>${rows.map(({p,c})=>`<tr><td style="white-space:nowrap"><span class="cell ${LCLS[c.L]}" style="display:inline-grid;width:34px;margin-right:8px;vertical-align:middle">${c.L}</span>${pn(p)}<div class="who">${esc(MODE==='meta'?c.spec:p.specX||'')} ${esc(p.cls)}${p.fights[fid].__tank?' · tanking':''}</div></td><td>${c.miss.length?missChips(c.miss):'<span class="chip ok" style="padding-left:9px">✓ Nothing missing</span>'}</td><td>${upChips(c.on)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
-  // everyone, many fights: grid
+  // everyone, many fights: grid. Groups of the same raid share columns (one per boss); wipes fold into the boss's square.
   const gs=gi===''?GROUPS:[GROUPS[gi]];
   const ids=new Set(bosses.map(b=>b.id));
   const roleOrder={Tank:0,Healer:1,Physical:2,Caster:3};
   const ps=P.filter(p=>Object.keys(p.fights).some(b=>ids.has(b))).sort((a,b)=>(roleOrder[a.role]-roleOrder[b.role])||a.name.localeCompare(b.name));
-  let h=`<div class="legend"><span>Each square is that pull graded: flask 25 · potion/rune/bomb used 25 · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30.</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span><span>Click any square for details.</span></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
-    gs.map(g=>`<th colspan="${g.bosses.length}">${esc(g.short)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
-    gs.flatMap(g=>g.bosses).map(b=>`<th title="${esc(b.name)}"><div>${esc(b.name.length>18?b.name.slice(0,17)+'…':b.name)}${b.kill?'':' ✗'}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
+  const raids=[]; // [{raid, cols:[{name, pulls:[boss…]}]}]
+  for(const g of gs) for(const b of g.bosses){ let r=raids.find(x=>x.raid===b.raid); if(!r){ r={raid:b.raid,cols:[]}; raids.push(r); }
+    let c=r.cols.find(x=>x.name===b.name); if(!c){ c={name:b.name,pulls:[]}; r.cols.push(c); } c.pulls.push(b); }
+  const cols=raids.flatMap(r=>r.cols);
+  let h=`<div class="legend"><span>Each square is that player's pull graded: flask 25 · potion/rune/bomb used 25 · food 10 · weapon oil 10 · ${MODE==='meta'?'top-player elixirs/juju':'elixirs/juju/drinks'} 30. A small number means several attempts (the kill is shown).</span><span><i class="c0"></i>A+ / A</span><span><i class="cB"></i>B</span><span><i class="c1"></i>C</span><span><i class="c2"></i>D</span><span><i class="cx"></i>not in the fight</span></div><div class="scroll"><table class="mx"><thead><tr class="rh"><th></th>`+
+    raids.map(r=>`<th colspan="${r.cols.length}">${esc(r.raid)}</th>`).join('')+'<th></th></tr><tr><th></th>'+
+    cols.map(c=>`<th title="${esc(c.name)}"><div>${esc(c.name.length>18?c.name.slice(0,17)+'…':c.name)}</div></th>`).join('')+'<th></th></tr></thead><tbody>';
   for(const p of ps){ let tot=0, n=0;
-    h+=`<tr><td class="nm">${pn(p)}</td>`+gs.flatMap(g=>g.bosses).map(b=>{ const c=checkFight(p,b.id); if(!c) return '<td><div class="cell cx"></div></td>'; n++; tot+=c.score;
-      const cl=LCLS[c.L];
-      return `<td><div class="cell ${cl}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(b.id))})" title="${esc(b.name)}: ${c.score}/100${c.miss.length?' · missing '+esc(c.miss.map(m=>m.slot).join(', ')):' · everything up'}">${c.L}</div></td>`; }).join('')+
+    h+=`<tr><td class="nm">${pn(p)}</td>`+cols.map(col=>{
+      const mine=col.pulls.filter(b=>p.fights[b.id]).map(b=>({b,c:checkFight(p,b.id)})).filter(x=>x.c);
+      if(!mine.length) return '<td><div class="cell cx"></div></td>';
+      mine.forEach(x=>{ n++; tot+=x.c.score; });
+      const show=[...mine].reverse().find(x=>x.b.kill)||mine[mine.length-1]; const c=show.c;
+      const tip=mine.map(x=>`${x.b.kill?'Kill':'Wipe'}: ${x.c.L} ${x.c.score}/100${x.c.miss.length?' · missing '+x.c.miss.map(m=>m.slot).join(', '):' · everything up'}`).join('\n');
+      return `<td><div class="cell ${LCLS[c.L]}" onclick="pickPlayer(${esc(JSON.stringify(p.name))},${esc(JSON.stringify(show.b.id))})" title="${esc(col.name+'\n'+tip)}">${c.L}${mine.length>1?`<sup>${mine.length}</sup>`:''}</div></td>`; }).join('')+
       `<td class="tot">${n?'avg <b>'+LET(Math.round(tot/n))+'</b> '+Math.round(tot/n):''}</td></tr>`; }
   v.innerHTML=h+'</tbody></table></div>';
 }
