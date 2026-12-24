@@ -17,7 +17,6 @@ function onLinkEdit(e) {
   try {
     const r = e.range; if (r.getSheet().getName() !== 'Audit') return; const a = r.getA1Notation();
     if (['B3', 'B4'].includes(a) && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog();
-    else if (a === 'B7' && /warcraftlogs\.com\/reports\//.test(String(r.getSheet().getRange('B3').getValue()))) auditLog();
   } catch (x) {}
 }
 // run this once (choose "setup" and press Run): turns on the automatic start, then audits the link that's there
@@ -243,8 +242,7 @@ function scan(CODE, say) {
 function livePrices(base) {
   let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
   if (!key) return null;
-  let pick = ''; try { pick = String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue() || ''); } catch (e) {}
-  const auto = !/·/.test(pick); if (auto) pick = MARKET || 'US · PvP · Horde';
+  const pick = MARKET || 'US · PvP · Horde';
   // dropdown text like "EU · RP-PvP · Horde" → region euf, market rppvp-horde
   const parts = pick.split('·').map(x => x.trim().toLowerCase());
   const reg = parts.length === 3 ? parts[0] : 'us', side = parts.length === 3 ? parts[2] : (/alli/i.test(pick) ? 'alliance' : 'horde');
@@ -264,7 +262,7 @@ function livePrices(base) {
     if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side: label + (auto ? (MARKET ? ' (detected from the log)' : ' (could not tell from the log)') : '') };
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side: label + (MARKET ? ' (from the log)' : ' (could not tell from the log, so US PvP Horde)') };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
