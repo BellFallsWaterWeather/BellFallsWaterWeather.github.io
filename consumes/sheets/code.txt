@@ -322,7 +322,7 @@ function tab(ss, name) {
   return s;
 }
 // dark table: header row, striped rows, fixed column widths, a muted note under the table
-function style(s, rows, widths, note) {
+function style(s, rows, widths, note, noMerge) {
   const cols = widths.length, total = Math.max(rows + 4, 30);
   if (s.getMaxColumns() < cols + 1) s.insertColumnsAfter(s.getMaxColumns(), cols + 1 - s.getMaxColumns());
   if (s.getMaxColumns() > cols + 1) s.deleteColumns(cols + 2, s.getMaxColumns() - cols - 1);
@@ -337,7 +337,8 @@ function style(s, rows, widths, note) {
     s.getRange(1, 1, rows, cols).setBorder(true, true, true, true, false, true, '#2c313c', SpreadsheetApp.BorderStyle.SOLID);
   }
   s.setFrozenRows(1);
-  if (note) { const r = s.getRange(rows + 2, 1, 1, cols); try { r.merge(); } catch (e) {} r.setValue(note).setFontColor(MUT).setFontSize(9).setWrap(true).setVerticalAlignment('top'); s.setRowHeight(rows + 2, 48); }
+  if (note && noMerge) { s.getRange(rows + 2, 1).setValue(note).setFontColor(MUT).setFontSize(9).setWrap(false); }
+  else if (note) { const r = s.getRange(rows + 2, 1, 1, cols); try { r.merge(); } catch (e) {} r.setValue(note).setFontColor(MUT).setFontSize(9).setWrap(true).setVerticalAlignment('top'); s.setRowHeight(rows + 2, 48); }
 }
 function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.map(L => (COLOR[L] || [BG])[0]))).setFontColors(letters.map(r => r.map(L => (COLOR[L] || [, MUT])[1]))).setFontWeight('bold').setHorizontalAlignment('center'); }
 function writeAll(ss, rep) {
@@ -391,7 +392,7 @@ function writeAll(ss, rep) {
   if (grid.length) {
     s.getRange(2, 1, grid.length, gh.length).setValues(grid).setNotes(notes);
   }
-  style(s, grid.length + 1, [170].concat(cols.map(() => 46)).concat([80]), 'Hover a square for that pull: score, what was missing, and when they died. A small ·N means N attempts (the kill is shown).');
+  style(s, grid.length + 1, [170].concat(cols.map(() => 46)).concat([80]), 'Hover a square for that pull: score, what was missing, and when they died. A small ·N means N attempts (the kill is shown).', true);
   if (grid.length) { paintGrades(s.getRange(2, 2, grid.length, cols.length), letters); s.getRange(2, 1, grid.length, 1).setFontWeight('bold'); s.getRange(2, gh.length, grid.length, 1).setFontColor(GOLD).setFontWeight('bold').setHorizontalAlignment('center'); }
   s.getRange(1, 2, 1, cols.length).setTextRotation(90).setVerticalAlignment('bottom').setHorizontalAlignment('center'); s.setRowHeight(1, 170); s.setFrozenColumns(1);
 
