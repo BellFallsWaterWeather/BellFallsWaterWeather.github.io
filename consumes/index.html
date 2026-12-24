@@ -525,7 +525,7 @@ function gearPanel(p){
   if(!e) return `<div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length}</span></div>${dl}</div>`;
   const rows=e.gear.filter(x=>!['Neck','Finger','Trinket'].includes(x[0])||x[2]).map(([sl,item,en])=>{ const need=e.coreSlots.includes(sl)?'core':e.minorSlots.includes(sl)?'minor':'';
     const il=(e.gear.find(x=>x[0]===sl&&x[1]===item)||[])[3];
-    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}${il?` <span class="who" style="${il<40?'color:#ff9f43;font-weight:700':''}">ilvl ${il}</span>`:''}</td><td>${en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
+    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}${il?` <span class="who" style="${il<40?'color:#ff9f43;font-weight:700':''}">ilvl ${il}</span>`:''}</td><td>${en&&NOTRAID.test(en)?`<span class="chip miss" title="Gathering enchant: no raid value">${esc(en)} (no raid value)</span>`:en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px">
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Gear &amp; enchants <span class="who">· ${e.core.length?e.core.length+' core slot'+(e.core.length>1?'s':'')+' missing':'all core slots enchanted'}${e.minor.length?' · '+e.minor.join('/')+' without libram/arcanum':''} · ${p.gearPulls?'the set they wore most'+(p.gearOff?` (another set on ${p.gearOff} of ${p.gearPulls} boss pulls, not judged)`:''):'from their last boss pull'}</span></div><table style="margin-top:6px">${rows}</table></div>
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length} on boss pulls</span></div><div style="margin-top:6px">${dl}</div></div></div>`;
@@ -574,9 +574,10 @@ function enchCheck(p){
   if(dw&&g.some(x=>x[0]==='Off-Hand')) core.push('Off-Hand');
   if(p.cls==='Hunter') core.push('Ranged / Relic');
   const minor=['Head','Legs'];
-  const has=sl=>{ const r=g.find(x=>x[0]===sl); return !r||!!r[2]; }; // empty slot = nothing to enchant
+  const has=sl=>{ const r=g.find(x=>x[0]===sl); return !r||(!!r[2]&&!NOTRAID.test(r[2])); }; // empty slot = nothing to enchant; gathering enchants don't count
   return {core:core.filter(sl=>!has(sl)), minor:minor.filter(sl=>!has(sl)), gear:g, coreSlots:core, minorSlots:minor};
 }
+const NOTRAID=/Skinning|Mining|Herbalism|Fishing|Riding|Mount Speed/;
 const lowGear=p=>(p.gear||[]).filter(g=>g[3]&&g[3]<40&&!['Shirt','Tabard'].includes(g[0]));
 function enchCell(p){ const e=enchCheck(p); if(!e) return '<span class="who">no gear data</span>';
   const low=lowGear(p).map(g=>`<span class="chip miss" style="background:#3d2a14;color:#ff9f43" title="${esc(g[1])}">${esc(g[0])} ilvl ${g[3]}</span>`).join('');

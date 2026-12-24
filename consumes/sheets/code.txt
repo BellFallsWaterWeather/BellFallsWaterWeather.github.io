@@ -320,7 +320,7 @@ function enchMissing(p) {
   if (p.role === 'Tank' && ['Paladin', 'Warrior'].includes(p.cls)) core.push('Off-Hand');
   if (['Rogue', 'Warrior', 'Shaman'].includes(p.cls) && p.role === 'Physical' && g.some(x => x[0] === 'Off-Hand')) core.push('Off-Hand');
   if (p.cls === 'Hunter') core.push('Ranged / Relic');
-  const has = sl => { const r = g.find(x => x[0] === sl); return !r || !!r[2]; };
+  const has = sl => { const r = g.find(x => x[0] === sl); return !r || (!!r[2] && !/Skinning|Mining|Herbalism|Fishing|Riding|Mount Speed/.test(r[2])); }; // gathering enchants don't count
   return core.filter(sl => !has(sl)).concat(['Head', 'Legs'].filter(sl => !has(sl)).map(x => x + '*'));
 }
 
@@ -472,8 +472,9 @@ function writeAll(ss, rep) {
     const miss = (p.ench || []); const core = miss.filter(x => !x.endsWith('*')).length + (p.gear || []).filter(g => g[3] && g[3] < 40 && SL.includes(g[0])).length;
     const cells = SL.map(sl => { const g = p.gear.find(x => x[0] === sl); if (!g) return ['', '', 'none'];
       const need = miss.some(x => x.replace('*', '') === sl), low = g[3] && g[3] < 40;
-      const txt = (g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—')) + (low ? '\nilvl ' + g[3] + '!' : '');
-      return [txt, g[1] + (g[3] ? ' (ilvl ' + g[3] + ')' : ''), low ? 'low' : g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
+      const gath = need && g[2] && miss.includes(sl);
+      const txt = (gath ? g[2] + ' (no raid value)' : g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—')) + (low ? '\nilvl ' + g[3] + '!' : '');
+      return [txt, g[1] + (g[3] ? ' (ilvl ' + g[3] + ')' : ''), low ? 'low' : gath ? 'miss' : g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
     return { p, core, soft: miss.length - core, cells };
   }).sort((a, b) => b.core - a.core || b.soft - a.soft || a.p.name.localeCompare(b.p.name));
   s.getRange(1, 1, 1, ghd.length).setValues([ghd]);
