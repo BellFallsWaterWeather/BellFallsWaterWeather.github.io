@@ -328,7 +328,7 @@ function style(s, rows, widths, note, noMerge) {
   if (s.getMaxColumns() > cols + 1) s.deleteColumns(cols + 2, s.getMaxColumns() - cols - 1);
   s.getRange(1, 1, s.getMaxRows(), s.getMaxColumns()).setBackground(BG).setFontColor(TXT).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle').setBorder(false, false, false, false, false, false);
   widths.forEach((w, i) => s.setColumnWidth(i + 1, w)); s.setColumnWidth(cols + 1, 20);
-  s.getRange(1, 1, 1, cols).setBackground(HEAD).setFontColor(GOLD).setFontWeight('bold').setWrap(true);
+  s.getRange(1, 1, 1, cols).setBackground('#2f3542').setFontColor('#ffe08a').setFontWeight('bold').setFontSize(11).setWrap(true);
   s.setRowHeight(1, 34);
   if (rows > 1) {
     const bands = []; for (let r = 0; r < rows - 1; r++) bands.push(new Array(cols).fill(r % 2 ? ROW2 : ROW1));
@@ -392,9 +392,9 @@ function writeAll(ss, rep) {
   if (grid.length) {
     s.getRange(2, 1, grid.length, gh.length).setValues(grid).setNotes(notes);
   }
-  style(s, grid.length + 1, [170].concat(cols.map(() => 46)).concat([80]), 'Hover a square for that pull: score, what was missing, and when they died. A small ·N means N attempts (the kill is shown).', true);
+  style(s, grid.length + 1, [170].concat(cols.map(() => 48)).concat([80]), 'Hover a square for that pull: score, what was missing, and when they died. A small ·N means N attempts (the kill is shown).', true);
   if (grid.length) { paintGrades(s.getRange(2, 2, grid.length, cols.length), letters); s.getRange(2, 1, grid.length, 1).setFontWeight('bold'); s.getRange(2, gh.length, grid.length, 1).setFontColor(GOLD).setFontWeight('bold').setHorizontalAlignment('center'); }
-  s.getRange(1, 2, 1, cols.length).setTextRotation(90).setVerticalAlignment('bottom').setHorizontalAlignment('center'); s.setRowHeight(1, 170); s.setFrozenColumns(1);
+  s.getRange(1, 2, 1, cols.length).setTextRotation(90).setVerticalAlignment('bottom').setHorizontalAlignment('center').setFontColor('#ffffff').setFontSize(11).setWrap(false); s.setRowHeight(1, 190); s.setFrozenColumns(1);
 
   // Gold
   s = tab(ss, 'Gold');
