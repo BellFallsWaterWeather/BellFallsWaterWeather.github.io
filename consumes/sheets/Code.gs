@@ -429,7 +429,7 @@ function writeAll(ss, rep) {
     s.getRange(2, 1, gp.length, ghd.length).setValues(gp.map(r => [r.p.name, r.core ? r.core + ' missing' : (r.soft ? 'libram/arcanum' : '✓')].concat(r.cells.map(c => c[0]))));
     s.getRange(2, 3, gp.length, SL.length).setNotes(gp.map(r => r.cells.map(c => c[1])));
   }
-  style(s, gp.length + 1, [160, 100].concat(SL.map(() => 118)), 'One row per player: the enchant on each slot of the gear they wore on most boss pulls. Hover a cell to see the item. MISSING = a slot that should be enchanted; "no libram" = head/legs without a libram or arcanum.', true);
+  style(s, gp.length + 1, [160, 125].concat(SL.map(() => 118)), 'One row per player: the enchant on each slot of the gear they wore on most boss pulls. Hover a cell to see the item. MISSING = a slot that should be enchanted; "no libram" = head/legs without a libram or arcanum.', true);
   if (gp.length) {
     const col = { ok: '#7ee2a0', miss: '#ff7a7a', soft: GOLD, none: MUT };
     s.getRange(2, 3, gp.length, SL.length).setFontColors(gp.map(r => r.cells.map(c => col[c[2]]))).setFontWeights(gp.map(r => r.cells.map(c => c[2] === 'miss' ? 'bold' : 'normal'))).setFontSize(9).setWrap(true).setHorizontalAlignment('center');
