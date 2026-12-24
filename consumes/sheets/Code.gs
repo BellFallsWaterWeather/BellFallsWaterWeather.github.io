@@ -407,6 +407,9 @@ function writeAll(ss, rep) {
     p.pot = pulls.filter(x => !x.miss.some(m => /^(Potion|Mana potion)/.test(m))).length / Math.max(1, pulls.length);
     const pots = Object.entries(p.items).filter(([k]) => (rep.cats[k] === 'Potion' && !/Protection Potion|Magic Resistance/.test(k)) || /Goblin Sapper Charge|The Big One/.test(k)).reduce((s, [, q]) => s + q, 0);
     p.perBoss = pots / Math.max(1, pulls.length); p.gold = gold(p); p.deaths = deaths(p); p.ench = enchMissing(p);
+    { const low = (p.gear || []).filter(g => g[3] && g[3] < 40 && !['Shirt', 'Tabard'].includes(g[0])).length, e = p.ench || [];
+      p.gearPen = Math.min(20, 4 * e.filter(x => !x.endsWith('*')).length + 2 * e.filter(x => x.endsWith('*')).length + 4 * low);
+      p.rawScore = p.score; p.score = Math.max(0, p.score - p.gearPen); p.L = LET(p.score); }
   }
   P.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
@@ -416,11 +419,11 @@ function writeAll(ss, rep) {
   // Grades
   let s = tab(ss, 'Grades');
   const head = ['#', 'Player', 'Spec', 'Class', 'Grade', 'Score', 'Flask (pulls)', 'Potion/rune/bomb (pulls)', 'Pots & sappers / boss', 'Deaths', 'Enchants / gear to fix', 'Gold spent', 'Most often missing'];
-  const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.concat((p.gear || []).filter(g => g[3] && g[3] < 40 && !['Shirt', 'Tabard'].includes(g[0])).map(g => g[0] + ' ilvl ' + g[3])).join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
+  const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.gearPen ? p.score + ' (' + p.rawScore + ' − ' + p.gearPen + ' gear)' : p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.concat((p.gear || []).filter(g => g[3] && g[3] < 40 && !['Shirt', 'Tabard'].includes(g[0])).map(g => g[0] + ' ilvl ' + g[3])).join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
   s.getRange(1, 1, 1, head.length).setValues([head]); if (rows.length) s.getRange(2, 1, rows.length, head.length).setValues(rows);
   if (rows.length) { s.getRange(2, 7, rows.length, 2).setNumberFormat('0%'); s.getRange(2, 12, rows.length, 1).setNumberFormat('#,##0.00" g"'); }
-  const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.');
-  style(s, rows.length + 1, [36, 170, 110, 80, 58, 52, 70, 120, 92, 58, 170, 96, 360], gradesNote);
+  const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls, minus gear: 4 per missing enchant, 2 per head/legs without libram/arcanum, 4 per item under ilvl 40 (max 20). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.');
+  style(s, rows.length + 1, [36, 170, 110, 80, 58, 110, 70, 120, 92, 58, 170, 96, 360], gradesNote);
   if (rows.length) { paintGrades(s.getRange(2, 5, rows.length, 1), rows.map(r => [r[4]])); s.getRange(2, 13, rows.length, 1).setFontColor(MUT).setWrap(true); s.getRange(2, 1, rows.length, 1).setFontColor(MUT).setHorizontalAlignment('center'); s.getRange(2, 2, rows.length, 1).setFontWeight('bold'); s.getRange(2, 6, rows.length, 5).setHorizontalAlignment('center'); s.getRange(2, 12, rows.length, 1).setFontColor(GOLD); }
 
   // Boss grid (groups of the same raid share columns; the kill is shown, wipes folded in)

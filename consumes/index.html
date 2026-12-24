@@ -290,16 +290,20 @@ function checkFight(p,bid){
   score=Math.round(score);
   return {on,miss,hit,spec,score,L:LET(score),parts};
 }
-// overall grade = average of that player's boss pulls
+// gear penalty: 4 per missing core enchant, 2 per head/legs without libram/arcanum, 4 per item under ilvl 40 (max 20)
+function gearPen(p){ const e=enchCheck(p); if(!e) return {pts:0,why:[]}; const low=lowGear(p);
+  const why=e.core.map(s=>s+' enchant').concat(e.minor.map(s=>s+' libram/arcanum'),low.map(g=>g[0]+' ilvl '+g[3]));
+  return {pts:Math.min(20,4*e.core.length+2*e.minor.length+4*low.length),why}; }
+// overall grade = average of that player's boss pulls, minus the gear penalty
 function gradeAll(p){
   const bids=Object.keys(p.fights); let tot=0,n=0; const mc={}; let fl=0,po=0;
   for(const bid of bids){ const c=checkFight(p,bid); if(!c) continue; tot+=c.score; n++; c.miss.forEach(m=>mc[m.slot]=(mc[m.slot]||0)+1);
     if(!c.miss.some(m=>m.slot==='Flask')) fl++; if(!c.miss.some(m=>/^(Potion \/ rune \/ bomb|Mana potion \/ rune)$/.test(m.slot))) po++; }
   const has=Object.keys(p.items);
   const pots=has.filter(k=>(REP.cats[k]==='Potion'&&!/Protection Potion|Magic Resistance/.test(k))||/Goblin Sapper Charge|The Big One/.test(k)).reduce((s,k)=>s+p.items[k],0);
-  const score=n?Math.round(tot/n):0;
+  const raw=n?Math.round(tot/n):0; const gp=gearPen(p); const score=Math.max(0,raw-gp.pts);
   const usual=Object.entries(mc).filter(([,c])=>c/n>=0.4).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([slot,c])=>({slot,pct:Math.round(c/n*100)}));
-  return {score,L:LET(score),match:score/100,perBoss:pots/Math.max(1,p.bosses||0),usual,n,flaskUp:n?fl/n:0,potUp:n?po/n:0};
+  return {score,raw,gearPen:gp,L:LET(score),match:score/100,perBoss:pots/Math.max(1,p.bosses||0),usual,n,flaskUp:n?fl/n:0,potUp:n?po/n:0};
 }
 // Normal grade (the original rules): flask uptime 30, own buffs kept up 30, pots & sappers per boss 25, weapon oil/stone 7, extras 8
 function gradeStd(p){
@@ -397,8 +401,8 @@ function render(){
     ?`<b>Tryhard meta:</b> each spec has a checklist of the buffs that at least half of the top 10 players of that spec had up (${esc(bs)}). Pick a raid, fight or player to see what was up and what was missing compared to them.`
     :`<b>Normal:</b> each player is checked against their <i>own</i> usual buffs (the flask, elixirs, juju, drinks and food they had up on most boss pulls). A missing square means something they normally run had dropped for that fight. Switch to <b>Tryhard meta</b> to compare against top players of their spec.`;
   document.getElementById('gradeLead').innerHTML=MODE==='meta'
-    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Deaths and missing enchants (core slots in red, head/legs libram with *) are shown alongside but don\'t change the grade. Click a name to see their fights.'
-    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Deaths and missing enchants (core slots in red, head/legs libram with *) are shown alongside but don\'t change the grade. Click a name to see their fights.';
+    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.'
+    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.';
   document.getElementById('thUp').textContent='Average pull score';
   buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
@@ -438,7 +442,7 @@ function drawView(){
   if(pnm){ // one player
     const p=P.find(x=>x.name===pnm); const g=p.gr;
     const rows=bosses.map(b=>({b,c:checkFight(p,b.id)})).filter(x=>x.c);
-    v.innerHTML=`<div class="pcard"><div><div class="big">${g.L}</div><div class="who" style="text-align:center">${g.score}/100</div></div>
+    v.innerHTML=`<div class="pcard"><div><div class="big">${g.L}</div><div class="who" style="text-align:center">${g.score}/100</div>${g.gearPen&&g.gearPen.pts?`<div class="who" style="text-align:center;color:#ff9f43" title="${esc(g.gearPen.why.join(', '))}">consumes ${g.raw} − ${g.gearPen.pts} gear</div>`:''}</div>
       <div><div style="font-size:20px;font-weight:800;color:${CLS[p.cls]}">${esc(p.name)}</div><div class="who">${esc(p.specX||'')} ${esc(p.cls)} · ${p.bosses} boss pulls · flask ${Math.round(g.flaskUp*100)}% of pulls · potion/rune/bomb ${Math.round(g.potUp*100)}% of pulls · ${g.perBoss.toFixed(1)} pots &amp; sappers per boss</div>
       <div class="row" style="margin-top:8px;gap:8px"><span class="who">Main spec</span><select id="specSel" style="min-width:0;padding:5px 8px;font-size:13px">${(SPECS[p.cls]||[p.specX]).map(x=>`<option${x===p.specX?' selected':''}>${esc(x)}</option>`).join('')}</select>
         ${REP.tankData&&TANKSPEC[p.cls]?`<span class="who">${(()=>{const t=Object.keys(p.fights).filter(b=>p.fights[b].__tank).length;return t?`tanked ${t} of ${Object.keys(p.fights).length} boss pulls (judged as ${TANKSPEC[p.cls]} on those)`:'did not tank any boss pulls';})()}</span>`:''}</div>
@@ -603,7 +607,7 @@ function renderGrades(){
   const rows=[...P].sort((a,b)=>b.gr.score-a.gr.score);
   document.querySelector('#tGrades tbody').innerHTML=rows.map(p=>{ const g=p.gr; const pct=Math.round(g.match*100); const col=pct>=85?'var(--ok)':pct>=65?'var(--warn)':'var(--bad)';
     return `<tr><td>${pn(p)}<div class="who">${esc(p.specX||'')} ${esc(p.cls)}${p.bosses<3?' · only '+p.bosses+' boss'+(p.bosses===1?'':'es'):''}</div></td>
-    <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}</div></td>
+    <td class="num"><span class="grade g${g.L[0]}">${g.L}</span><div class="who">${g.score}${g.gearPen&&g.gearPen.pts?` <span style="color:#ff9f43" title="${esc(g.gearPen.why.join(', '))}">(−${g.gearPen.pts} gear)</span>`:''}</div></td>
     <td><div class="bar"><div style="width:${pct}%;background:${col}"></div></div><div class="who">${pct}%</div></td>
     <td class="num">${g.perBoss.toFixed(1)}</td>
     <td class="num">${deathsOf(p).length||'<span class="who">0</span>'}</td>
