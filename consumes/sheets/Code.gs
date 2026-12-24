@@ -243,9 +243,18 @@ function scan(CODE, say) {
 function livePrices(base) {
   let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
   if (!key) return null;
-  let side = 'Horde'; try { side = /alli/i.test(String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue())) ? 'Alliance' : 'Horde'; } catch (e) {}
-  const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/usf/pvp-' + side.toLowerCase() + '/items.json', { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } });
-  if (r.getResponseCode() !== 200) throw new Error('Undermine prices: HTTP ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+  let pick = 'US PvP Horde'; try { pick = String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue() || pick); } catch (e) {}
+  // dropdown text like "EU · PvP · Horde" → region euf, market pvp-horde
+  const parts = pick.split(/\s*[·|\/-]\s*|\s+/).filter(Boolean);
+  const reg = (parts[0] || 'us').toLowerCase(), side = (parts[parts.length - 1] || 'horde').toLowerCase();
+  const rules = parts.slice(1, -1).join('-').toLowerCase() || 'pvp';
+  const label = pick.replace(/\s+/g, ' ');
+  const hdr = { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } };
+  const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/' + encodeURIComponent(reg + 'f') + '/' + encodeURIComponent(rules + '-' + side) + '/items.json', hdr);
+  if (r.getResponseCode() !== 200) {
+    let list = ''; try { const rl = JSON.parse(UrlFetchApp.fetch('https://api.undermine.exchange/v1/static/realms.json', hdr).getContentText()); list = ' Known Forever markets: ' + ((rl.result || rl).realms || []).filter(x => /f$/.test(x.region)).map(x => x.region + '/' + x.slug + '=' + (x.name || '')).join(', '); } catch (e) {}
+    throw new Error('Undermine prices for ' + label + ': HTTP ' + r.getResponseCode() + '.' + list);
+  }
   const j0 = JSON.parse(r.getContentText()), j = j0.result || j0, items = j.items || {};
   const byName = {}; for (const [id, nm] of Object.entries(names().i || {})) (byName[nm] = byName[nm] || []).push(id);
   const out = {}; let n = 0;
@@ -254,7 +263,7 @@ function livePrices(base) {
     if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side };
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side: label };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
@@ -367,7 +376,7 @@ function writeAll(ss, rep) {
   const PJ = getJSON('prices.json'), BASE = PJ.prices || {};
   let LIVE = null; try { LIVE = livePrices(BASE); } catch (e) { LIVE = { err: e.message }; }
   const PR = (LIVE && LIVE.prices) || BASE;
-  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP ${LIVE.side} auction house, lowest buyout, updated ${Utilities.formatDate(new Date(typeof LIVE.when === 'number' ? LIVE.when * (LIVE.when < 1e12 ? 1000 : 1) : LIVE.when), 'America/Toronto', 'MMM d, h:mm a')}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
+  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (${LIVE.side} auction house, lowest buyout, updated ${Utilities.formatDate(new Date(typeof LIVE.when === 'number' ? LIVE.when * (LIVE.when < 1e12 ? 1000 : 1) : LIVE.when), 'America/Toronto', 'MMM d, h:mm a')}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
   const P = flatten(rep), B = rep.bossInfo;
   const order = Object.keys(B).sort((a, b) => { const [ca, ia] = a.split(':'), [cb, ib] = b.split(':'); return ca === cb ? B[a].t - B[b].t : (rep.merged || [rep.code]).indexOf(ca) - (rep.merged || [rep.code]).indexOf(cb); });
   const gold = p => Object.entries(p.items).reduce((s, [k, q]) => s + (PR[k] || 0) * q, 0) / 10000;
