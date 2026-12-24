@@ -14,7 +14,11 @@ function onOpen() {
 }
 // paste a link in B3 and the audit starts by itself
 function onLinkEdit(e) {
-  try { const r = e.range; if (r.getSheet().getName() === 'Audit' && ['B3', 'B4'].includes(r.getA1Notation()) && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog(); } catch (x) {}
+  try {
+    const r = e.range; if (r.getSheet().getName() !== 'Audit') return; const a = r.getA1Notation();
+    if (['B3', 'B4'].includes(a) && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog();
+    else if (a === 'B7' && /warcraftlogs\.com\/reports\//.test(String(r.getSheet().getRange('B3').getValue()))) auditLog();
+  } catch (x) {}
 }
 // run this once (choose "setup" and press Run): turns on the automatic start, then audits the link that's there
 function setup() {
@@ -239,7 +243,8 @@ function scan(CODE, say) {
 function livePrices(base) {
   let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
   if (!key) return null;
-  const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/usf/pvp-horde/items.json', { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } });
+  let side = 'Horde'; try { side = /alli/i.test(String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue())) ? 'Alliance' : 'Horde'; } catch (e) {}
+  const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/usf/pvp-' + side.toLowerCase() + '/items.json', { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } });
   if (r.getResponseCode() !== 200) throw new Error('Undermine prices: HTTP ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
   const j0 = JSON.parse(r.getContentText()), j = j0.result || j0, items = j.items || {};
   const byName = {}; for (const [id, nm] of Object.entries(names().i || {})) (byName[nm] = byName[nm] || []).push(id);
@@ -249,7 +254,7 @@ function livePrices(base) {
     if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated };
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
@@ -362,7 +367,7 @@ function writeAll(ss, rep) {
   const PJ = getJSON('prices.json'), BASE = PJ.prices || {};
   let LIVE = null; try { LIVE = livePrices(BASE); } catch (e) { LIVE = { err: e.message }; }
   const PR = (LIVE && LIVE.prices) || BASE;
-  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP Horde, lowest buyout, updated ${Utilities.formatDate(new Date(typeof LIVE.when === 'number' ? LIVE.when * (LIVE.when < 1e12 ? 1000 : 1) : LIVE.when), 'America/Toronto', 'MMM d, h:mm a')}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
+  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP ${LIVE.side} auction house, lowest buyout, updated ${Utilities.formatDate(new Date(typeof LIVE.when === 'number' ? LIVE.when * (LIVE.when < 1e12 ? 1000 : 1) : LIVE.when), 'America/Toronto', 'MMM d, h:mm a')}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
   const P = flatten(rep), B = rep.bossInfo;
   const order = Object.keys(B).sort((a, b) => { const [ca, ia] = a.split(':'), [cb, ib] = b.split(':'); return ca === cb ? B[a].t - B[b].t : (rep.merged || [rep.code]).indexOf(ca) - (rep.merged || [rep.code]).indexOf(cb); });
   const gold = p => Object.entries(p.items).reduce((s, [k, q]) => s + (PR[k] || 0) * q, 0) / 10000;
