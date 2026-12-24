@@ -307,7 +307,7 @@ function auditLog() {
     codes.forEach((c, i) => { const one = scan(c, t => status((codes.length > 1 ? `Log ${i + 1} of ${codes.length}: ` : '') + t)); rep = rep ? mergeReps(rep, one) : one; });
   } catch (e) { status('Couldn\'t read that log: ' + e.message); return; }
   status('Writing results…');
-  writeAll(ss, rep);
+  try { writeAll(ss, rep); } catch (e) { status('Problem writing the tabs: ' + e.message); return; }
   status(`Done — ${rep.players.length} players · ${new Date().toLocaleString()}`);
 }
 
@@ -315,6 +315,7 @@ function auditLog() {
 const BG = '#14161c', ROW1 = '#181b22', ROW2 = '#1e222b', HEAD = '#262b36', GOLD = '#f0c94a', TXT = '#e8e6e3', MUT = '#8b93a3';
 function tab(ss, name) {
   let s = ss.getSheetByName(name); if (!s) s = ss.insertSheet(name);
+  s.setFrozenRows(0); s.setFrozenColumns(0);
   s.clear(); s.clearNotes(); s.setConditionalFormatRules([]);
   try { s.getRange(1, 1, s.getMaxRows(), s.getMaxColumns()).breakApart(); } catch (e) {}
   s.setHiddenGridlines(true);
@@ -336,7 +337,7 @@ function style(s, rows, widths, note) {
     s.getRange(1, 1, rows, cols).setBorder(true, true, true, true, false, true, '#2c313c', SpreadsheetApp.BorderStyle.SOLID);
   }
   s.setFrozenRows(1);
-  if (note) { const r = s.getRange(rows + 2, 1, 1, cols); r.merge().setValue(note).setFontColor(MUT).setFontSize(9).setWrap(true).setVerticalAlignment('top'); s.setRowHeight(rows + 2, 48); }
+  if (note) { const r = s.getRange(rows + 2, 1, 1, cols); try { r.merge(); } catch (e) {} r.setValue(note).setFontColor(MUT).setFontSize(9).setWrap(true).setVerticalAlignment('top'); s.setRowHeight(rows + 2, 48); }
 }
 function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.map(L => (COLOR[L] || [BG])[0]))).setFontColors(letters.map(r => r.map(L => (COLOR[L] || [, MUT])[1]))).setFontWeight('bold').setHorizontalAlignment('center'); }
 function writeAll(ss, rep) {
