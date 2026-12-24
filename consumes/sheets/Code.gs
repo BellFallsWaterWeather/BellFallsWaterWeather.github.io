@@ -391,7 +391,8 @@ function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.m
 function writeAll(ss, rep) {
   const PJ = getJSON('prices.json'), BASE = PJ.prices || {};
   let LIVE = null; try { LIVE = livePrices(BASE); } catch (e) { LIVE = { err: e.message }; }
-  const PR = (LIVE && LIVE.prices) || BASE;
+  const PR = Object.assign({}, (LIVE && LIVE.prices) || BASE);
+  for (const k of Object.keys(PR)) if (/Wizard Oil|Mana Oil/.test(k) && PR[k]) PR[k] = PR[k] / 5; // enchanting oils: 5 charges per bottle, priced per application
   const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (${LIVE.side} auction house, lowest buyout, updated ${Utilities.formatDate(new Date(typeof LIVE.when === 'number' ? LIVE.when * (LIVE.when < 1e12 ? 1000 : 1) : LIVE.when), 'America/Toronto', 'MMM d, h:mm a')}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
   const P = flatten(rep), B = rep.bossInfo;
   const order = Object.keys(B).sort((a, b) => { const [ca, ia] = a.split(':'), [cb, ib] = b.split(':'); return ca === cb ? B[a].t - B[b].t : (rep.merged || [rep.code]).indexOf(ca) - (rep.merged || [rep.code]).indexOf(cb); });
@@ -451,7 +452,7 @@ function writeAll(ss, rep) {
   const gr = P.slice().sort((a, b) => b.gold - a.gold).map(p => [p.name, Math.round(p.gold * 100) / 100, Object.entries(p.items).map(([k, q]) => [k, q, (PR[k] || 0) * q / 10000]).sort((a, b) => b[2] - a[2]).map(([k, q, g]) => `${q}× ${k}${g ? ' (' + g.toFixed(2) + ' g)' : ''}`).join(' · ')]);
   s.getRange(1, 1, 1, 3).setValues([['Player', 'Gold spent', 'Everything used (most expensive first)']]);
   if (gr.length) { s.getRange(2, 1, gr.length, 3).setValues(gr); s.getRange(2, 2, gr.length, 1).setNumberFormat('#,##0.00" g"'); s.getRange(2, 3, gr.length, 1).setWrap(true); }
-  style(s, gr.length + 1, [170, 100, 900], priceNote + ' Flasks, elixirs and oils taken before logging are estimated from how long they were up.');
+  style(s, gr.length + 1, [170, 100, 900], priceNote + ' Wizard and mana oils are priced per use (a bottle has 5 charges). Flasks, elixirs and oils taken before logging are estimated from how long they were up.');
   if (gr.length) { s.getRange(2, 1, gr.length, 1).setFontWeight('bold'); s.getRange(2, 2, gr.length, 1).setFontColor(GOLD).setFontWeight('bold'); s.getRange(2, 3, gr.length, 1).setWrap(true).setFontColor('#c9ccd3'); s.autoResizeRows(2, gr.length); }
 
   // By boss

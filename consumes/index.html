@@ -167,6 +167,7 @@ function say(t){document.getElementById('msg').textContent=t;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(c){ if(c===undefined) return '<span class="na">no price yet</span>'; if(c==null) return '<span class="na">not on AH</span>'; c=Math.round(c); const g=Math.floor(c/10000), s=Math.floor(c%10000/100), cc=c%100;
   let h=''; if(g) h+=`<span class="g">${g.toLocaleString()}<i>g</i></span> `; if(g||s) h+=`<span class="s">${s}<i>s</i></span> `; if(!g) h+=`<span class="c">${cc}<i>c</i></span>`; return `<span class="money">${h.trim()}</span>`;}
+function oilFix(){ const p=PRICES.prices||{}; PRICES.notes=PRICES.notes||{}; for(const k of Object.keys(p)) if(/Wizard Oil|Mana Oil/.test(k)&&p[k]&&!PRICES._oil){ p[k]=p[k]/5; PRICES.notes[k]=((PRICES.notes[k]||'')+' Priced per use: a bottle has 5 charges.').trim(); } PRICES._oil=1; }
 function price(n){ return (n in (PRICES.prices||{}))?PRICES.prices[n]:undefined; }
 function icon(n){ const f=(REP.icons||{})[n]; return f?`<img class="ico" src="${ICONBASE}${esc(f)}" alt="" title="${esc(n)}">`:''; }
 function codeFrom(s){ const m=String(s).match(/reports\/([A-Za-z0-9]{8,})/)||String(s).match(/^([A-Za-z0-9]{12,})$/); return m?m[1]:null; }
@@ -346,7 +347,7 @@ function groupNames(g){ const ids=new Set(g.bosses.map(b=>b.id)); const ps=P.fil
 // ---------- boot ----------
 async function boot(){
   if((window.name||'').startsWith('cau:')){ let got=null; try{ got=JSON.parse(window.name.slice(4)); }catch(e){} window.name='';
-    if(got){ try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){} try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
+    if(got){ try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); oilFix(); }catch(e){} try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
       let prev=null; try{ prev=JSON.parse(localStorage.getItem('cauLast')||'null'); }catch(e){}
       try{ localStorage.setItem('cauLast',JSON.stringify({...got,_at:Date.now()})); }catch(e){}
       REP=got; history.replaceState(null,'',location.pathname); render(); say('Done — '+REP.players.length+' players.');
@@ -355,7 +356,7 @@ async function boot(){
         document.getElementById('comb').onclick=e=>{ e.preventDefault(); REP=mergeReps(prev,got).rep; try{ localStorage.setItem('cauLast',JSON.stringify({...REP,_at:Date.now()})); }catch(x){} pb.innerHTML=''; render(); say('Combined — '+REP.players.length+' players.'); };
       }
       return; } }
-  try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
+  try{ PRICES=await fetch('prices.json',{cache:'no-store'}).then(r=>r.json()); oilFix(); }catch(e){}
   try{ BENCH=await fetch('benchmarks.json',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
   const h=location.hash.match(/#([dm])=(.+)$/); const q=new URLSearchParams(location.search).get('r');
   const dec=x=>JSON.parse(decodeURIComponent(escape(atob(x)))); let note='';
