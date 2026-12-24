@@ -249,7 +249,10 @@ function livePrices(base) {
     if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated };
+  const ik = Array.isArray(items) ? 'array' : Object.keys(items).length + ' keys';
+  const sample = JSON.stringify(Array.isArray(items) ? items[0] : items[Object.keys(items)[0]]).slice(0, 160);
+  const mana = byName['Major Mana Potion'] || [];
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, diag: `top=${Object.keys(j).join('/')} items=${ik} sample=${sample} manaIds=${mana.join('/')} raw=${r.getContentText().slice(0, 200)}` };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
@@ -362,7 +365,7 @@ function writeAll(ss, rep) {
   const PJ = getJSON('prices.json'), BASE = PJ.prices || {};
   let LIVE = null; try { LIVE = livePrices(BASE); } catch (e) { LIVE = { err: e.message }; }
   const PR = (LIVE && LIVE.prices) || BASE;
-  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP Horde, lowest buyout, snapshot ${new Date(LIVE.when * (LIVE.when < 1e12 ? 1000 : 1)).toLocaleString()}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
+  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP Horde, lowest buyout, snapshot ${new Date(LIVE.when * (LIVE.when < 1e12 ? 1000 : 1)).toLocaleString()}; ${LIVE.live} items live, the rest from the saved list). DEBUG ${LIVE.diag}` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
   const P = flatten(rep), B = rep.bossInfo;
   const order = Object.keys(B).sort((a, b) => { const [ca, ia] = a.split(':'), [cb, ib] = b.split(':'); return ca === cb ? B[a].t - B[b].t : (rep.merged || [rep.code]).indexOf(ca) - (rep.merged || [rep.code]).indexOf(cb); });
   const gold = p => Object.entries(p.items).reduce((s, [k, q]) => s + (PR[k] || 0) * q, 0) / 10000;
