@@ -142,7 +142,7 @@ details.gold[open]>summary:before{content:'▾ '}
     </details>
   </div>
 </div>
-<script src="api.js?v=4"></script>
+<script src="api.js?v=5"></script>
 <script>
 const SITE='https://bellfallswaterweather.github.io/consumes/';
 const ICONBASE='https://assets.rpglogs.com/img/warcraft/abilities/';
@@ -176,7 +176,7 @@ function codesFrom(s){ return [...new Set([...String(s).matchAll(/reports\/([A-Z
 document.getElementById('go').onclick=async()=>{
   const codes=codesFrom(document.getElementById('link').value);
   if(!codes.length){say('That doesn\'t look like a Warcraft Logs report link.');return;}
-  const got=[]; for(const c of codes){ const r=await fetch('reports/'+c+'.json',{cache:'no-store'}).catch(()=>null); if(r&&r.ok) got.push(await r.json()); }
+  const got=[];
   const btn=document.getElementById('go'); btn.disabled=true;
   try{
     for(const [i,c] of codes.entries()){ if(got.some(g=>(g.merged||[g.code]).includes(c))) continue;
@@ -524,7 +524,8 @@ function gearPanel(p){
   const dl=ds.length?ds.map(d=>`<span class="chip miss">${esc(d.b.name)} · ${mmss(d.t)}${d.b.kill?'':' (wipe)'}</span>`).join(''):'<span class="chip ok" style="padding:1px 8px">No boss deaths</span>';
   if(!e) return `<div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length}</span></div>${dl}</div>`;
   const rows=e.gear.filter(x=>!['Neck','Finger','Trinket'].includes(x[0])||x[2]).map(([sl,item,en])=>{ const need=e.coreSlots.includes(sl)?'core':e.minorSlots.includes(sl)?'minor':'';
-    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}</td><td>${en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
+    const il=(e.gear.find(x=>x[0]===sl&&x[1]===item)||[])[3];
+    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}${il?` <span class="who" style="${il<40?'color:#ff9f43;font-weight:700':''}">ilvl ${il}</span>`:''}</td><td>${en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px">
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Gear &amp; enchants <span class="who">· ${e.core.length?e.core.length+' core slot'+(e.core.length>1?'s':'')+' missing':'all core slots enchanted'}${e.minor.length?' · '+e.minor.join('/')+' without libram/arcanum':''} · ${p.gearPulls?'the set they wore most'+(p.gearOff?` (another set on ${p.gearOff} of ${p.gearPulls} boss pulls, not judged)`:''):'from their last boss pull'}</span></div><table style="margin-top:6px">${rows}</table></div>
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length} on boss pulls</span></div><div style="margin-top:6px">${dl}</div></div></div>`;
@@ -576,9 +577,11 @@ function enchCheck(p){
   const has=sl=>{ const r=g.find(x=>x[0]===sl); return !r||!!r[2]; }; // empty slot = nothing to enchant
   return {core:core.filter(sl=>!has(sl)), minor:minor.filter(sl=>!has(sl)), gear:g, coreSlots:core, minorSlots:minor};
 }
+const lowGear=p=>(p.gear||[]).filter(g=>g[3]&&g[3]<40&&!['Shirt','Tabard'].includes(g[0]));
 function enchCell(p){ const e=enchCheck(p); if(!e) return '<span class="who">no gear data</span>';
-  if(!e.core.length&&!e.minor.length) return '<span class="chip ok" style="padding:1px 8px">✓ all enchanted</span>';
-  return e.core.map(x=>`<span class="chip miss">${esc(x)}</span>`).join('')+e.minor.map(x=>`<span class="chip plain" title="Head/legs need a libram or arcanum">${esc(x)}*</span>`).join(''); }
+  const low=lowGear(p).map(g=>`<span class="chip miss" style="background:#3d2a14;color:#ff9f43" title="${esc(g[1])}">${esc(g[0])} ilvl ${g[3]}</span>`).join('');
+  if(!e.core.length&&!e.minor.length&&!low) return '<span class="chip ok" style="padding:1px 8px">✓ all enchanted</span>';
+  return e.core.map(x=>`<span class="chip miss">${esc(x)}</span>`).join('')+e.minor.map(x=>`<span class="chip plain" title="Head/legs need a libram or arcanum">${esc(x)}*</span>`).join('')+low; }
 function deathsOf(p){ const out=[]; for(const bid of Object.keys(p.fights)){ const b=REP.bossInfo[bid]; (b&&b.deaths||[]).forEach(([n,t])=>{ if(n===p.name) out.push({bid,b,t}); }); } return out; }
 const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 // potion/rune/bomb counts per player per boss pull

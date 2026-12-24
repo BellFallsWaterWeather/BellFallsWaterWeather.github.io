@@ -118,6 +118,7 @@ function scan(CODE, say) {
   // deaths per boss pull
   for (const d of deaths) { const a = actors[d.targetID]; if (!a) continue; const f = bosses.find(b => d.timestamp >= b.startTime && d.timestamp <= b.endTime + 1000); if (f) bossInfo[CODE + ':' + f.id].deaths.push([a.name, Math.round((d.timestamp - f.startTime) / 1000)]); }
   // combatant info per (player, fight)
+  const ciSeen = new Set(); for (const e of ci) for (const x of (e.auras || [])) { const id = x.ability || x.abilityGameID; if (M[id]) ciSeen.add(M[id][0]); }
   const ciBy = {}; for (const e of ci) { const f = bosses.find(b => Math.abs(e.timestamp - b.startTime) < 15000 || (e.fight && b.id === e.fight)); if (!f) continue; (ciBy[e.sourceID] = ciBy[e.sourceID] || {})[f.id] = e; }
   // buff intervals per player per buff name (and tank stance)
   const iv = {}; // iv[actor][name] = [[s,e],...]
@@ -159,7 +160,7 @@ function scan(CODE, say) {
         const cat = n === '__tank' ? null : cats[n];
         const arr = pf.map(f => (mine[n] || []).some(([s, e]) => e > f.startTime + 500 && s < f.endTime - 500)
           || ((ciBy[a.id] || {})[f.id] && ((ciBy[a.id][f.id].auras) || []).some(x => { const id = x.ability || x.abilityGameID; return n === '__tank' ? TANK.has(id) : (M[id] && M[id][0] === n); })));
-        if (cat && BUFF.has(cat)) { // a buff drunk during the raid lasts its full time (also through death), even if the log loses it
+        if (cat && BUFF.has(cat) && !ciSeen.has(n)) { // buffs the log loses after the fight they were drunk in (never in the at-the-pull list): carry them their full time, also through death
           const dur = (SPECIAL[n] != null ? SPECIAL[n] : LEN[cat]) * 60000;
           for (const s0 of (mine[n + '#apply'] || []).filter(t => t >= g.S - 3600000 && t <= g.E).sort((x, y) => x - y)) {
             let pi = -1; pf.forEach((f, i) => { if (f.startTime < s0 - 3000) pi = i; });
@@ -185,7 +186,7 @@ function scan(CODE, say) {
           if (slot === 15 || slot === 16) { const tn = NM.e[it.temporaryEnchant]; const n = tn && (WT[tn] || (/Oil$/.test(tn) ? tn : null)); if (n) { bit(n, i); cats[n] = 'Weapon'; wMult[n + '#' + i] = (wMult[n + '#' + i] || 0) + 1; } }
           if (sl === 'Shirt' || sl === 'Tabard') return;
           const sk = sl + '#' + (seen[sl] = (seen[sl] || 0) + 1);
-          const v = JSON.stringify([sl, NM.i[it.id] || ('Item ' + it.id), it.permanentEnchant ? (NM.e[it.permanentEnchant] || ('Enchant ' + it.permanentEnchant)) : '']);
+          const v = JSON.stringify([sl, NM.i[it.id] || ('Item ' + it.id), it.permanentEnchant ? (NM.e[it.permanentEnchant] || ('Enchant ' + it.permanentEnchant)) : '', it.itemLevel || 0]);
           (gearCount[sk] = gearCount[sk] || {})[v] = (gearCount[sk][v] || 0) + 1;
         });
         gearPulls++;
@@ -214,14 +215,13 @@ function scan(CODE, say) {
     const segList = Object.entries(pl.segs).sort((x, y) => x[1].S - y[1].S);
     const nm = new Set(); segList.forEach(([, g]) => Object.entries(g.raw).forEach(([n, x]) => { if (x.buff) nm.add(n); }));
     for (const n of nm) {
-      let runStart = null, nextAt = 0;
+      let lastApp = null;
       for (const [k, g] of segList) {
-        const x = g.raw[n]; if (!x || !x.buff) { runStart = null; continue; }
+        const x = g.raw[n]; if (!x || !x.buff) continue;
         const len = (SPECIAL[n] != null ? SPECIAL[n] : LEN[x.buff.cat]) * 60000, mult = x.buff.mult || 1;
         x.buff.pf.forEach((f, i) => {
-          if (!x.buff.on[i]) { runStart = null; return; }
-          if (runStart === null) { runStart = f.startTime; nextAt = f.startTime + len; x.est += mult; }
-          while (f.startTime > nextAt + 60000) { x.est += mult; nextAt += len; }
+          if (!x.buff.on[i]) return;
+          if (lastApp === null || f.startTime > lastApp + len) { x.est += mult; lastApp = f.startTime; } // the last one would have run out by now
         });
       }
     }
@@ -364,8 +364,8 @@ function writeAll(ss, rep) {
 
   // Grades
   let s = tab(ss, 'Grades');
-  const head = ['#', 'Player', 'Spec', 'Class', 'Grade', 'Score', 'Flask (pulls)', 'Potion/rune/bomb (pulls)', 'Pots & sappers / boss', 'Deaths', 'Enchants missing', 'Gold spent', 'Most often missing'];
-  const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
+  const head = ['#', 'Player', 'Spec', 'Class', 'Grade', 'Score', 'Flask (pulls)', 'Potion/rune/bomb (pulls)', 'Pots & sappers / boss', 'Deaths', 'Enchants / gear to fix', 'Gold spent', 'Most often missing'];
+  const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.concat((p.gear || []).filter(g => g[3] && g[3] < 40 && !['Shirt', 'Tabard'].includes(g[0])).map(g => g[0] + ' ilvl ' + g[3])).join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
   s.getRange(1, 1, 1, head.length).setValues([head]); if (rows.length) s.getRange(2, 1, rows.length, head.length).setValues(rows);
   if (rows.length) { s.getRange(2, 7, rows.length, 2).setNumberFormat('0%'); s.getRange(2, 12, rows.length, 1).setNumberFormat('#,##0.00" g"'); }
   const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.');
@@ -419,19 +419,21 @@ function writeAll(ss, rep) {
   const SL = ['Head', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Legs', 'Feet', 'Weapon', 'Off-Hand', 'Ranged / Relic'];
   const ghd = ['Player', 'Missing'].concat(SL.map(x => x === 'Ranged / Relic' ? 'Ranged' : x));
   const gp = P.filter(p => p.gear).map(p => {
-    const miss = (p.ench || []); const core = miss.filter(x => !x.endsWith('*')).length;
+    const miss = (p.ench || []); const core = miss.filter(x => !x.endsWith('*')).length + (p.gear || []).filter(g => g[3] && g[3] < 40 && SL.includes(g[0])).length;
     const cells = SL.map(sl => { const g = p.gear.find(x => x[0] === sl); if (!g) return ['', '', 'none'];
-      const need = miss.some(x => x.replace('*', '') === sl); return [g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—'), g[1], g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
+      const need = miss.some(x => x.replace('*', '') === sl), low = g[3] && g[3] < 40;
+      const txt = (g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—')) + (low ? '\nilvl ' + g[3] + '!' : '');
+      return [txt, g[1] + (g[3] ? ' (ilvl ' + g[3] + ')' : ''), low ? 'low' : g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
     return { p, core, soft: miss.length - core, cells };
   }).sort((a, b) => b.core - a.core || b.soft - a.soft || a.p.name.localeCompare(b.p.name));
   s.getRange(1, 1, 1, ghd.length).setValues([ghd]);
   if (gp.length) {
-    s.getRange(2, 1, gp.length, ghd.length).setValues(gp.map(r => [r.p.name, r.core ? r.core + ' missing' : (r.soft ? 'libram/arcanum' : '✓')].concat(r.cells.map(c => c[0]))));
+    s.getRange(2, 1, gp.length, ghd.length).setValues(gp.map(r => [r.p.name, r.core ? r.core + ' to fix' : (r.soft ? 'libram/arcanum' : '✓')].concat(r.cells.map(c => c[0]))));
     s.getRange(2, 3, gp.length, SL.length).setNotes(gp.map(r => r.cells.map(c => c[1])));
   }
-  style(s, gp.length + 1, [160, 125].concat(SL.map(() => 118)), 'One row per player: the enchant on each slot of the gear they wore on most boss pulls. Hover a cell to see the item. MISSING = a slot that should be enchanted; "no libram" = head/legs without a libram or arcanum.', true);
+  style(s, gp.length + 1, [160, 125].concat(SL.map(() => 118)), 'One row per player: the enchant on each slot of the gear they wore on most boss pulls. Hover a cell to see the item. MISSING = a slot that should be enchanted; "no libram" = head/legs without a libram or arcanum; orange "ilvl N!" = a very low item level piece (under 40).', true);
   if (gp.length) {
-    const col = { ok: '#7ee2a0', miss: '#ff7a7a', soft: GOLD, none: MUT };
+    const col = { ok: '#7ee2a0', miss: '#ff7a7a', soft: GOLD, none: MUT, low: '#ff9f43' };
     s.getRange(2, 3, gp.length, SL.length).setFontColors(gp.map(r => r.cells.map(c => col[c[2]]))).setFontWeights(gp.map(r => r.cells.map(c => c[2] === 'miss' ? 'bold' : 'normal'))).setFontSize(9).setWrap(true).setHorizontalAlignment('center');
     s.getRange(2, 1, gp.length, 1).setFontWeight('bold');
     s.getRange(2, 2, gp.length, 1).setHorizontalAlignment('center').setFontColors(gp.map(r => [r.core ? '#ff7a7a' : r.soft ? GOLD : '#7ee2a0'])).setFontWeight('bold');

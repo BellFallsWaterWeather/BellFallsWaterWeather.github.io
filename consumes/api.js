@@ -99,6 +99,7 @@ window.CAU_API = (() => {
     // deaths per boss pull
     for (const d of deaths) { const a = actors[d.targetID]; if (!a) continue; const f = bosses.find(b => d.timestamp >= b.startTime && d.timestamp <= b.endTime + 1000); if (f) bossInfo[CODE + ':' + f.id].deaths.push([a.name, Math.round((d.timestamp - f.startTime) / 1000)]); }
     // combatant info per (player, fight)
+    const ciSeen = new Set(); for (const e of ci) for (const x of (e.auras || [])) { const id = x.ability || x.abilityGameID; if (M[id]) ciSeen.add(M[id][0]); }
     const ciBy = {}; for (const e of ci) { const f = bosses.find(b => Math.abs(e.timestamp - b.startTime) < 15000 || (e.fight && b.id === e.fight)); if (!f) continue; (ciBy[e.sourceID] = ciBy[e.sourceID] || {})[f.id] = e; }
     // buff intervals per player per buff name (and tank stance)
     const iv = {}; // iv[actor][name] = [[s,e],...]
@@ -140,7 +141,7 @@ window.CAU_API = (() => {
           const cat = n === '__tank' ? null : cats[n];
           const arr = pf.map(f => (mine[n] || []).some(([s, e]) => e > f.startTime + 500 && s < f.endTime - 500)
             || ((ciBy[a.id] || {})[f.id] && ((ciBy[a.id][f.id].auras) || []).some(x => { const id = x.ability || x.abilityGameID; return n === '__tank' ? TANK.has(id) : (M[id] && M[id][0] === n); })));
-          if (cat && BUFF.has(cat)) { // a buff drunk during the raid lasts its full time (also through death), even if the log loses it
+          if (cat && BUFF.has(cat) && !ciSeen.has(n)) { // buffs the log loses after the fight they were drunk in (never in the at-the-pull list): carry them their full time, also through death
             const dur = (SPECIAL[n] != null ? SPECIAL[n] : LEN[cat]) * 60000;
             for (const s0 of (mine[n + '#apply'] || []).filter(t => t >= g.S - 3600000 && t <= g.E).sort((x, y) => x - y)) {
               let pi = -1; pf.forEach((f, i) => { if (f.startTime < s0 - 3000) pi = i; });
@@ -166,7 +167,7 @@ window.CAU_API = (() => {
             if (slot === 15 || slot === 16) { const tn = NM.e[it.temporaryEnchant]; const n = tn && (WT[tn] || (/Oil$/.test(tn) ? tn : null)); if (n) { bit(n, i); cats[n] = 'Weapon'; wMult[n + '#' + i] = (wMult[n + '#' + i] || 0) + 1; } }
             if (sl === 'Shirt' || sl === 'Tabard') return;
             const sk = sl + '#' + (seen[sl] = (seen[sl] || 0) + 1);
-            const v = JSON.stringify([sl, NM.i[it.id] || ('Item ' + it.id), it.permanentEnchant ? (NM.e[it.permanentEnchant] || ('Enchant ' + it.permanentEnchant)) : '']);
+            const v = JSON.stringify([sl, NM.i[it.id] || ('Item ' + it.id), it.permanentEnchant ? (NM.e[it.permanentEnchant] || ('Enchant ' + it.permanentEnchant)) : '', it.itemLevel || 0]);
             (gearCount[sk] = gearCount[sk] || {})[v] = (gearCount[sk][v] || 0) + 1;
           });
           gearPulls++;
@@ -195,14 +196,13 @@ window.CAU_API = (() => {
       const segList = Object.entries(pl.segs).sort((x, y) => x[1].S - y[1].S);
       const nm = new Set(); segList.forEach(([, g]) => Object.entries(g.raw).forEach(([n, x]) => { if (x.buff) nm.add(n); }));
       for (const n of nm) {
-        let runStart = null, nextAt = 0;
+        let lastApp = null;
         for (const [k, g] of segList) {
-          const x = g.raw[n]; if (!x || !x.buff) { runStart = null; continue; }
+          const x = g.raw[n]; if (!x || !x.buff) continue;
           const len = (SPECIAL[n] != null ? SPECIAL[n] : LEN[x.buff.cat]) * 60000, mult = x.buff.mult || 1;
           x.buff.pf.forEach((f, i) => {
-            if (!x.buff.on[i]) { runStart = null; return; }
-            if (runStart === null) { runStart = f.startTime; nextAt = f.startTime + len; x.est += mult; }
-            while (f.startTime > nextAt + 60000) { x.est += mult; nextAt += len; }
+            if (!x.buff.on[i]) return;
+            if (lastApp === null || f.startTime > lastApp + len) { x.est += mult; lastApp = f.startTime; } // the last one would have run out by now
           });
         }
       }
