@@ -14,7 +14,7 @@ function onOpen() {
 }
 // paste a link in B3 and the audit starts by itself
 function onLinkEdit(e) {
-  try { const r = e.range; if (r.getSheet().getName() === 'Audit' && r.getA1Notation() === 'B3' && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog(); } catch (x) {}
+  try { const r = e.range; if (r.getSheet().getName() === 'Audit' && ['B3', 'B4'].includes(r.getA1Notation()) && /warcraftlogs\.com\/reports\//.test(String(r.getValue()))) auditLog(); } catch (x) {}
 }
 // run this once (choose "setup" and press Run): turns on the automatic start, then audits the link that's there
 function setup() {
@@ -299,9 +299,9 @@ function auditLog() {
   const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Audit') || ss.getSheets()[0];
   const status = t => { sh.getRange('B5').setValue(t); SpreadsheetApp.flush(); };
   status('Starting…');
-  const text = String(sh.getRange('B3').getValue() || '');
+  const text = String(sh.getRange('B3').getValue() || '') + ' ' + String(sh.getRange('B4').getValue() || '');
   const codes = [...new Set((text.match(/reports\/([A-Za-z0-9]{8,})/g) || []).map(x => x.split('/')[1]))];
-  if (!codes.length) { status('Paste a Warcraft Logs link in B3 first.'); return; }
+  if (!codes.length) { status('Paste a Warcraft Logs link in the Log 1 box first.'); return; }
   let rep = null;
   try {
     codes.forEach((c, i) => { const one = scan(c, t => status((codes.length > 1 ? `Log ${i + 1} of ${codes.length}: ` : '') + t)); rep = rep ? mergeReps(rep, one) : one; });
