@@ -414,13 +414,30 @@ function writeAll(ss, rep) {
   style(s, br.length + 1, [220, 140, 60, 60, 64, 120], 'Potions, runes, bombs and sappers used during each boss (and up to 20 s before the pull), every attempt and group together.');
   if (br.length) { s.getRange(2, 1, br.length, 1).setFontWeight('bold'); s.getRange(2, 2, br.length, 1).setFontColor(MUT); s.getRange(2, 3, br.length, 3).setHorizontalAlignment('center'); s.getRange(2, 6, br.length, 1).setFontColor(GOLD); }
 
-  // Gear & enchants
+  // Gear & enchants: one row per player, one column per slot (hover a cell for the item)
   s = tab(ss, 'Gear & enchants');
-  const ge = []; for (const p of P) for (const [sl, item, en] of (p.gear || [])) if (!['Neck', 'Finger', 'Trinket'].includes(sl) || en) ge.push([p.name, sl, item, en || ((p.ench || []).some(x => x.replace('*', '') === sl) ? 'MISSING' : '')]);
-  s.getRange(1, 1, 1, 4).setValues([['Player', 'Slot', 'Item (worn most)', 'Enchant']]);
-  if (ge.length) s.getRange(2, 1, ge.length, 4).setValues(ge);
-  style(s, ge.length + 1, [170, 110, 260, 240], 'Gear they wore on most boss pulls. MISSING = a slot that should have an enchant.');
-  if (ge.length) { s.getRange(2, 4, ge.length, 1).setFontColors(ge.map(r => [r[3] === 'MISSING' ? '#ff7a7a' : '#7ee2a0'])).setFontWeights(ge.map(r => [r[3] === 'MISSING' ? 'bold' : 'normal'])); s.getRange(2, 2, ge.length, 1).setFontColor(MUT); s.getRange(2, 1, ge.length, 1).setFontWeight('bold'); }
+  const SL = ['Head', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Legs', 'Feet', 'Weapon', 'Off-Hand', 'Ranged / Relic'];
+  const ghd = ['Player', 'Missing'].concat(SL.map(x => x === 'Ranged / Relic' ? 'Ranged' : x));
+  const gp = P.filter(p => p.gear).map(p => {
+    const miss = (p.ench || []); const core = miss.filter(x => !x.endsWith('*')).length;
+    const cells = SL.map(sl => { const g = p.gear.find(x => x[0] === sl); if (!g) return ['', '', 'none'];
+      const need = miss.some(x => x.replace('*', '') === sl); return [g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—'), g[1], g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
+    return { p, core, soft: miss.length - core, cells };
+  }).sort((a, b) => b.core - a.core || b.soft - a.soft || a.p.name.localeCompare(b.p.name));
+  s.getRange(1, 1, 1, ghd.length).setValues([ghd]);
+  if (gp.length) {
+    s.getRange(2, 1, gp.length, ghd.length).setValues(gp.map(r => [r.p.name, r.core ? r.core + ' missing' : (r.soft ? 'libram/arcanum' : '✓')].concat(r.cells.map(c => c[0]))));
+    s.getRange(2, 3, gp.length, SL.length).setNotes(gp.map(r => r.cells.map(c => c[1])));
+  }
+  style(s, gp.length + 1, [160, 100].concat(SL.map(() => 118)), 'One row per player: the enchant on each slot of the gear they wore on most boss pulls. Hover a cell to see the item. MISSING = a slot that should be enchanted; "no libram" = head/legs without a libram or arcanum.', true);
+  if (gp.length) {
+    const col = { ok: '#7ee2a0', miss: '#ff7a7a', soft: GOLD, none: MUT };
+    s.getRange(2, 3, gp.length, SL.length).setFontColors(gp.map(r => r.cells.map(c => col[c[2]]))).setFontWeights(gp.map(r => r.cells.map(c => c[2] === 'miss' ? 'bold' : 'normal'))).setFontSize(9).setWrap(true).setHorizontalAlignment('center');
+    s.getRange(2, 1, gp.length, 1).setFontWeight('bold');
+    s.getRange(2, 2, gp.length, 1).setHorizontalAlignment('center').setFontColors(gp.map(r => [r.core ? '#ff7a7a' : r.soft ? GOLD : '#7ee2a0'])).setFontWeight('bold');
+    s.setRowHeights(2, gp.length, 34);
+  }
+  s.setFrozenColumns(1);
 
   ss.setActiveSheet(ss.getSheetByName('Grades'));
 }
