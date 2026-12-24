@@ -312,13 +312,33 @@ function auditLog() {
 }
 
 // ---------- output ----------
-function tab(ss, name) { let s = ss.getSheetByName(name); if (!s) s = ss.insertSheet(name); s.clear(); s.clearNotes(); s.setConditionalFormatRules([]); return s; }
-function style(s, rows, cols) {
-  s.getRange(1, 1, 1, cols).setFontWeight('bold').setBackground('#20242e').setFontColor('#f0c94a');
-  s.setFrozenRows(1); s.getRange(1, 1, Math.max(1, rows), cols).setFontFamily('Arial').setVerticalAlignment('middle');
-  try { s.autoResizeColumns(1, cols); } catch (e) {}
+const BG = '#14161c', ROW1 = '#181b22', ROW2 = '#1e222b', HEAD = '#262b36', GOLD = '#f0c94a', TXT = '#e8e6e3', MUT = '#8b93a3';
+function tab(ss, name) {
+  let s = ss.getSheetByName(name); if (!s) s = ss.insertSheet(name);
+  s.clear(); s.clearNotes(); s.setConditionalFormatRules([]);
+  try { s.getRange(1, 1, s.getMaxRows(), s.getMaxColumns()).breakApart(); } catch (e) {}
+  s.setHiddenGridlines(true);
+  return s;
 }
-function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.map(L => (COLOR[L] || ['#ffffff'])[0]))).setFontColors(letters.map(r => r.map(L => (COLOR[L] || [, '#999999'])[1]))).setFontWeight('bold').setHorizontalAlignment('center'); }
+// dark table: header row, striped rows, fixed column widths, a muted note under the table
+function style(s, rows, widths, note) {
+  const cols = widths.length, total = Math.max(rows + 4, 30);
+  if (s.getMaxColumns() < cols + 1) s.insertColumnsAfter(s.getMaxColumns(), cols + 1 - s.getMaxColumns());
+  if (s.getMaxColumns() > cols + 1) s.deleteColumns(cols + 2, s.getMaxColumns() - cols - 1);
+  s.getRange(1, 1, s.getMaxRows(), s.getMaxColumns()).setBackground(BG).setFontColor(TXT).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle').setBorder(false, false, false, false, false, false);
+  widths.forEach((w, i) => s.setColumnWidth(i + 1, w)); s.setColumnWidth(cols + 1, 20);
+  s.getRange(1, 1, 1, cols).setBackground(HEAD).setFontColor(GOLD).setFontWeight('bold').setWrap(true);
+  s.setRowHeight(1, 34);
+  if (rows > 1) {
+    const bands = []; for (let r = 0; r < rows - 1; r++) bands.push(new Array(cols).fill(r % 2 ? ROW2 : ROW1));
+    s.getRange(2, 1, rows - 1, cols).setBackgrounds(bands);
+    s.setRowHeights(2, rows - 1, 26);
+    s.getRange(1, 1, rows, cols).setBorder(true, true, true, true, false, true, '#2c313c', SpreadsheetApp.BorderStyle.SOLID);
+  }
+  s.setFrozenRows(1);
+  if (note) { const r = s.getRange(rows + 2, 1, 1, cols); r.merge().setValue(note).setFontColor(MUT).setFontSize(9).setWrap(true).setVerticalAlignment('top'); s.setRowHeight(rows + 2, 48); }
+}
+function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.map(L => (COLOR[L] || [BG])[0]))).setFontColors(letters.map(r => r.map(L => (COLOR[L] || [, MUT])[1]))).setFontWeight('bold').setHorizontalAlignment('center'); }
 function writeAll(ss, rep) {
   const PR = (getJSON('prices.json').prices) || {};
   const P = flatten(rep), B = rep.bossInfo;
@@ -345,9 +365,10 @@ function writeAll(ss, rep) {
   const head = ['#', 'Player', 'Spec', 'Class', 'Grade', 'Score', 'Flask (pulls)', 'Potion/rune/bomb (pulls)', 'Pots & sappers / boss', 'Deaths', 'Enchants missing', 'Gold spent', 'Most often missing'];
   const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
   s.getRange(1, 1, 1, head.length).setValues([head]); if (rows.length) s.getRange(2, 1, rows.length, head.length).setValues(rows);
-  if (rows.length) { paintGrades(s.getRange(2, 5, rows.length, 1), rows.map(r => [r[4]])); s.getRange(2, 7, rows.length, 2).setNumberFormat('0%'); s.getRange(2, 12, rows.length, 1).setNumberFormat('#,##0.00" g"'); }
-  s.getRange(rows.length + 3, 1).setValue('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.').setFontColor('#777777');
-  style(s, rows.length + 1, head.length);
+  if (rows.length) { s.getRange(2, 7, rows.length, 2).setNumberFormat('0%'); s.getRange(2, 12, rows.length, 1).setNumberFormat('#,##0.00" g"'); }
+  const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.');
+  style(s, rows.length + 1, [36, 170, 110, 80, 58, 52, 70, 120, 92, 58, 170, 96, 360], gradesNote);
+  if (rows.length) { paintGrades(s.getRange(2, 5, rows.length, 1), rows.map(r => [r[4]])); s.getRange(2, 13, rows.length, 1).setFontColor(MUT).setWrap(true); s.getRange(2, 1, rows.length, 1).setFontColor(MUT).setHorizontalAlignment('center'); s.getRange(2, 2, rows.length, 1).setFontWeight('bold'); s.getRange(2, 6, rows.length, 5).setHorizontalAlignment('center'); s.getRange(2, 12, rows.length, 1).setFontColor(GOLD); }
 
   // Boss grid (groups of the same raid share columns; the kill is shown, wipes folded in)
   s = tab(ss, 'Boss grid');
@@ -368,18 +389,18 @@ function writeAll(ss, rep) {
   }
   if (grid.length) {
     s.getRange(2, 1, grid.length, gh.length).setValues(grid).setNotes(notes);
-    paintGrades(s.getRange(2, 2, grid.length, cols.length), letters);
-    s.getRange(1, 2, 1, cols.length).setTextRotation(60);
   }
-  style(s, grid.length + 1, gh.length); s.setFrozenColumns(1);
+  style(s, grid.length + 1, [170].concat(cols.map(() => 46)).concat([80]), 'Hover a square for that pull: score, what was missing, and when they died. A small ·N means N attempts (the kill is shown).');
+  if (grid.length) { paintGrades(s.getRange(2, 2, grid.length, cols.length), letters); s.getRange(2, 1, grid.length, 1).setFontWeight('bold'); s.getRange(2, gh.length, grid.length, 1).setFontColor(GOLD).setFontWeight('bold').setHorizontalAlignment('center'); }
+  s.getRange(1, 2, 1, cols.length).setTextRotation(90).setVerticalAlignment('bottom').setHorizontalAlignment('center'); s.setRowHeight(1, 170); s.setFrozenColumns(1);
 
   // Gold
   s = tab(ss, 'Gold');
   const gr = P.slice().sort((a, b) => b.gold - a.gold).map(p => [p.name, Math.round(p.gold * 100) / 100, Object.entries(p.items).map(([k, q]) => [k, q, (PR[k] || 0) * q / 10000]).sort((a, b) => b[2] - a[2]).map(([k, q, g]) => `${q}× ${k}${g ? ' (' + g.toFixed(2) + ' g)' : ''}`).join(' · ')]);
   s.getRange(1, 1, 1, 3).setValues([['Player', 'Gold spent', 'Everything used (most expensive first)']]);
   if (gr.length) { s.getRange(2, 1, gr.length, 3).setValues(gr); s.getRange(2, 2, gr.length, 1).setNumberFormat('#,##0.00" g"'); s.getRange(2, 3, gr.length, 1).setWrap(true); }
-  style(s, gr.length + 1, 3); s.setColumnWidth(3, 900);
-  s.getRange(gr.length + 3, 1).setValue('Prices: Undermine Exchange lowest buyout, Forever US PvP Horde (' + (getJSON('prices.json').updated || '') + '). Flasks, elixirs and oils taken before logging are estimated from how long they were up.').setFontColor('#777777');
+  style(s, gr.length + 1, [170, 100, 900], 'Prices: Undermine Exchange lowest buyout, Forever US PvP Horde (' + (getJSON('prices.json').updated || '') + '). Flasks, elixirs and oils taken before logging are estimated from how long they were up.');
+  if (gr.length) { s.getRange(2, 1, gr.length, 1).setFontWeight('bold'); s.getRange(2, 2, gr.length, 1).setFontColor(GOLD).setFontWeight('bold'); s.getRange(2, 3, gr.length, 1).setWrap(true).setFontColor('#c9ccd3'); s.autoResizeRows(2, gr.length); }
 
   // By boss
   s = tab(ss, 'By boss');
@@ -388,14 +409,16 @@ function writeAll(ss, rep) {
   const br = Object.values(by).map(o => { const bl = [...o.bids].map(x => B[x]); return [o.name, o.raid, bl.length, bl.filter(x => !x.kill).length, bl.reduce((s, x) => s + (x.deaths || []).length, 0), Math.round(o.gold * 100) / 100]; }).sort((a, b) => b[5] - a[5]);
   s.getRange(1, 1, 1, 6).setValues([['Boss', 'Raid', 'Pulls', 'Wipes', 'Deaths', 'Gold of potions/runes/bombs used']]);
   if (br.length) { s.getRange(2, 1, br.length, 6).setValues(br); s.getRange(2, 6, br.length, 1).setNumberFormat('#,##0.00" g"'); }
-  style(s, br.length + 1, 6);
+  style(s, br.length + 1, [220, 140, 60, 60, 64, 120], 'Potions, runes, bombs and sappers used during each boss (and up to 20 s before the pull), every attempt and group together.');
+  if (br.length) { s.getRange(2, 1, br.length, 1).setFontWeight('bold'); s.getRange(2, 2, br.length, 1).setFontColor(MUT); s.getRange(2, 3, br.length, 3).setHorizontalAlignment('center'); s.getRange(2, 6, br.length, 1).setFontColor(GOLD); }
 
   // Gear & enchants
   s = tab(ss, 'Gear & enchants');
   const ge = []; for (const p of P) for (const [sl, item, en] of (p.gear || [])) if (!['Neck', 'Finger', 'Trinket'].includes(sl) || en) ge.push([p.name, sl, item, en || ((p.ench || []).some(x => x.replace('*', '') === sl) ? 'MISSING' : '')]);
   s.getRange(1, 1, 1, 4).setValues([['Player', 'Slot', 'Item (worn most)', 'Enchant']]);
-  if (ge.length) { s.getRange(2, 1, ge.length, 4).setValues(ge); s.getRange(2, 4, ge.length, 1).setFontColors(ge.map(r => [r[3] === 'MISSING' ? '#d93025' : '#000000'])); }
-  style(s, ge.length + 1, 4);
+  if (ge.length) s.getRange(2, 1, ge.length, 4).setValues(ge);
+  style(s, ge.length + 1, [170, 110, 260, 240], 'Gear they wore on most boss pulls. MISSING = a slot that should have an enchant.');
+  if (ge.length) { s.getRange(2, 4, ge.length, 1).setFontColors(ge.map(r => [r[3] === 'MISSING' ? '#ff7a7a' : '#7ee2a0'])).setFontWeights(ge.map(r => [r[3] === 'MISSING' ? 'bold' : 'normal'])); s.getRange(2, 2, ge.length, 1).setFontColor(MUT); s.getRange(2, 1, ge.length, 1).setFontWeight('bold'); }
 
   ss.setActiveSheet(ss.getSheetByName('Grades'));
 }
