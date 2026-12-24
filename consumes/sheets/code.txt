@@ -244,11 +244,11 @@ function livePrices(base) {
   let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
   if (!key) return null;
   let pick = 'US PvP Horde'; try { pick = String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue() || pick); } catch (e) {}
-  // dropdown text like "EU · PvP · Horde" → region euf, market pvp-horde
-  const parts = pick.split(/\s*[·|\/-]\s*|\s+/).filter(Boolean);
-  const reg = (parts[0] || 'us').toLowerCase(), side = (parts[parts.length - 1] || 'horde').toLowerCase();
-  const rules = parts.slice(1, -1).join('-').toLowerCase() || 'pvp';
-  const label = pick.replace(/\s+/g, ' ');
+  // dropdown text like "EU · RP-PvP · Horde" → region euf, market rppvp-horde
+  const parts = pick.split('·').map(x => x.trim().toLowerCase());
+  const reg = parts.length === 3 ? parts[0] : 'us', side = parts.length === 3 ? parts[2] : (/alli/i.test(pick) ? 'alliance' : 'horde');
+  const rules = ({ normal: 'pve', pvp: 'pvp', rp: 'rp', 'rp-pvp': 'rppvp' })[parts.length === 3 ? parts[1] : 'pvp'] || 'pvp';
+  const label = parts.length === 3 ? pick.replace(/\s+/g, ' ') : 'US · PvP · ' + (side === 'alliance' ? 'Alliance' : 'Horde');
   const hdr = { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } };
   const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/' + encodeURIComponent(reg + 'f') + '/' + encodeURIComponent(rules + '-' + side) + '/items.json', hdr);
   if (r.getResponseCode() !== 200) {
