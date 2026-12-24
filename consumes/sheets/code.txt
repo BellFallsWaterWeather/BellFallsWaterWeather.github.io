@@ -243,7 +243,8 @@ function scan(CODE, say) {
 function livePrices(base) {
   let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
   if (!key) return null;
-  let pick = 'US PvP Horde'; try { pick = String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue() || pick); } catch (e) {}
+  let pick = ''; try { pick = String(SpreadsheetApp.getActive().getSheetByName('Audit').getRange('B7').getValue() || ''); } catch (e) {}
+  const auto = !/·/.test(pick); if (auto) pick = MARKET || 'US · PvP · Horde';
   // dropdown text like "EU · RP-PvP · Horde" → region euf, market rppvp-horde
   const parts = pick.split('·').map(x => x.trim().toLowerCase());
   const reg = parts.length === 3 ? parts[0] : 'us', side = parts.length === 3 ? parts[2] : (/alli/i.test(pick) ? 'alliance' : 'horde');
@@ -263,7 +264,7 @@ function livePrices(base) {
     if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side: label };
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, side: label + (auto ? (MARKET ? ' (detected from the log)' : ' (could not tell from the log)') : '') };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
@@ -326,6 +327,22 @@ function enchMissing(p) {
 }
 
 // ---------- the menu action ----------
+// ---------- which auction house the log's raid uses: region from the report, ruleset from the players' "server", faction from guild or gear snapshots ----------
+let MARKET = null;
+function detectMarket(code) {
+  const d = gql(`query($c:String){ reportData { report(code:$c) { region { slug } guild { faction { name } server { name } }
+    masterData { actors(type:"Player") { server } } events(dataType:CombatantInfo, startTime:0, endTime:999999999999, limit:40) { data } } } }`, { c: code });
+  const R = d.reportData.report; if (!R) return null;
+  const reg = String((R.region && R.region.slug) || 'US').toUpperCase().slice(0, 2);
+  const cnt = {}; (R.masterData.actors || []).forEach(a => { if (a.server) cnt[a.server] = (cnt[a.server] || 0) + 1; });
+  const srv = (R.guild && R.guild.server && R.guild.server.name) || Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
+  const rules = /rp.*pvp|role.*pvp/i.test(srv) ? 'RP-PvP' : /^rp|role/i.test(srv) ? 'RP' : /pvp/i.test(srv) ? 'PvP' : /normal|pve/i.test(srv) ? 'Normal' : null;
+  let fac = R.guild && R.guild.faction && R.guild.faction.name;
+  if (!/horde|alliance/i.test(fac || '')) { const f = [0, 0]; ((R.events && R.events.data) || []).forEach(e => { if (e.faction === 0 || e.faction === 1) f[e.faction]++; }); fac = f[0] + f[1] ? (f[0] >= f[1] ? 'Horde' : 'Alliance') : null; }
+  if (!rules || !fac || !['US', 'EU', 'KR', 'TW'].includes(reg)) return null;
+  return reg + ' · ' + rules + ' · ' + (/alli/i.test(fac) ? 'Alliance' : 'Horde');
+}
+
 function auditLog() {
   const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Audit') || ss.getSheets()[0];
   const status = t => { sh.getRange('B5').setValue(t); SpreadsheetApp.flush(); };
@@ -333,7 +350,8 @@ function auditLog() {
   const text = String(sh.getRange('B3').getValue() || '') + ' ' + String(sh.getRange('B4').getValue() || '');
   const codes = [...new Set((text.match(/reports\/([A-Za-z0-9]{8,})/g) || []).map(x => x.split('/')[1]))];
   if (!codes.length) { status('Paste a Warcraft Logs link in the Log 1 box first.'); return; }
-  let rep = null;
+  let rep = null; MARKET = null;
+  try { MARKET = detectMarket(codes[0]); } catch (e) {}
   try {
     codes.forEach((c, i) => { const one = scan(c, t => status((codes.length > 1 ? `Log ${i + 1} of ${codes.length}: ` : '') + t)); rep = rep ? mergeReps(rep, one) : one; });
   } catch (e) { status('Couldn\'t read that log: ' + e.message); return; }
