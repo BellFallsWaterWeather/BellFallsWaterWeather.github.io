@@ -250,9 +250,9 @@ function livePrices(base) {
   }
   if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
   const ik = Array.isArray(items) ? 'array' : Object.keys(items).length + ' keys';
-  const sample = JSON.stringify(Array.isArray(items) ? items[0] : items[Object.keys(items)[0]]).slice(0, 160);
+  const sample = String(JSON.stringify(Array.isArray(items) ? items[0] : items[Object.keys(items)[0]])).slice(0, 160);
   const mana = byName['Major Mana Potion'] || [];
-  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, diag: `top=${Object.keys(j).join('/')} items=${ik} sample=${sample} manaIds=${mana.join('/')} raw=${r.getContentText().slice(0, 200)}` };
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated, diag: `top=${Object.keys(j).join('/')} items=${ik} sample=${sample} manaIds=${mana.join('/')} raw=${r.getContentText().slice(0, 400)}` };
 }
 
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
