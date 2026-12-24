@@ -235,6 +235,23 @@ function scan(CODE, say) {
 }
 
 
+// ---------- live auction house prices (Undermine Exchange API, your personal key in Script properties as UNDERMINE_KEY) ----------
+function livePrices(base) {
+  let key = null; try { key = PropertiesService.getScriptProperties().getProperty('UNDERMINE_KEY'); } catch (e) {}
+  if (!key) return null;
+  const r = UrlFetchApp.fetch('https://api.undermine.exchange/v1/realm/usf/pvp-horde/items.json', { muteHttpExceptions: true, headers: { Authorization: 'ApiKey ' + key.trim(), 'Accept-Encoding': 'gzip' } });
+  if (r.getResponseCode() !== 200) throw new Error('Undermine prices: HTTP ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+  const j = JSON.parse(r.getContentText()), items = j.items || {};
+  const byName = {}; for (const [id, nm] of Object.entries(names().i || {})) (byName[nm] = byName[nm] || []).push(id);
+  const out = {}; let n = 0;
+  for (const nm of Object.keys(base)) {
+    const prices = (byName[nm] || []).map(id => items[id]).filter(x => x && x.price > 0 && x.quantity > 0).map(x => x.price);
+    if (prices.length) { out[nm] = Math.min(...prices); n++; } else out[nm] = base[nm];
+  }
+  if (out['Demonic Rune'] == null && out['Dark Rune']) out['Demonic Rune'] = out['Dark Rune'];
+  return { prices: out, live: n, when: j.snapshot || j.lastUpdated };
+}
+
 // ---------- merge two logs (split groups): a player's raid already counted is skipped ----------
 function mergeReps(a, b) {
   const out = JSON.parse(JSON.stringify(a)); out.merged = (a.merged || [a.code]).concat([b.code]);
@@ -342,7 +359,10 @@ function style(s, rows, widths, note, noMerge) {
 }
 function paintGrades(range, letters) { range.setBackgrounds(letters.map(r => r.map(L => (COLOR[L] || [BG])[0]))).setFontColors(letters.map(r => r.map(L => (COLOR[L] || [, MUT])[1]))).setFontWeight('bold').setHorizontalAlignment('center'); }
 function writeAll(ss, rep) {
-  const PR = (getJSON('prices.json').prices) || {};
+  const PJ = getJSON('prices.json'), BASE = PJ.prices || {};
+  let LIVE = null; try { LIVE = livePrices(BASE); } catch (e) { LIVE = { err: e.message }; }
+  const PR = (LIVE && LIVE.prices) || BASE;
+  const priceNote = LIVE && LIVE.prices ? `Prices: live from Undermine Exchange (Forever US PvP Horde, lowest buyout, snapshot ${new Date(LIVE.when * (LIVE.when < 1e12 ? 1000 : 1)).toLocaleString()}; ${LIVE.live} items live, the rest from the saved list).` : `Prices: saved Undermine list (${PJ.updated || ''})${LIVE && LIVE.err ? ' — live prices failed: ' + LIVE.err : ''}.`;
   const P = flatten(rep), B = rep.bossInfo;
   const order = Object.keys(B).sort((a, b) => { const [ca, ia] = a.split(':'), [cb, ib] = b.split(':'); return ca === cb ? B[a].t - B[b].t : (rep.merged || [rep.code]).indexOf(ca) - (rep.merged || [rep.code]).indexOf(cb); });
   const gold = p => Object.entries(p.items).reduce((s, [k, q]) => s + (PR[k] || 0) * q, 0) / 10000;
@@ -401,7 +421,7 @@ function writeAll(ss, rep) {
   const gr = P.slice().sort((a, b) => b.gold - a.gold).map(p => [p.name, Math.round(p.gold * 100) / 100, Object.entries(p.items).map(([k, q]) => [k, q, (PR[k] || 0) * q / 10000]).sort((a, b) => b[2] - a[2]).map(([k, q, g]) => `${q}× ${k}${g ? ' (' + g.toFixed(2) + ' g)' : ''}`).join(' · ')]);
   s.getRange(1, 1, 1, 3).setValues([['Player', 'Gold spent', 'Everything used (most expensive first)']]);
   if (gr.length) { s.getRange(2, 1, gr.length, 3).setValues(gr); s.getRange(2, 2, gr.length, 1).setNumberFormat('#,##0.00" g"'); s.getRange(2, 3, gr.length, 1).setWrap(true); }
-  style(s, gr.length + 1, [170, 100, 900], 'Prices: Undermine Exchange lowest buyout, Forever US PvP Horde (' + (getJSON('prices.json').updated || '') + '). Flasks, elixirs and oils taken before logging are estimated from how long they were up.');
+  style(s, gr.length + 1, [170, 100, 900], priceNote + ' Flasks, elixirs and oils taken before logging are estimated from how long they were up.');
   if (gr.length) { s.getRange(2, 1, gr.length, 1).setFontWeight('bold'); s.getRange(2, 2, gr.length, 1).setFontColor(GOLD).setFontWeight('bold'); s.getRange(2, 3, gr.length, 1).setWrap(true).setFontColor('#c9ccd3'); s.autoResizeRows(2, gr.length); }
 
   // By boss
