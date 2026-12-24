@@ -315,13 +315,12 @@ function scorePull(rep, p, on) {
 }
 function enchMissing(p) {
   const g = p.gear; if (!g) return null;
-  const core = ['Chest', 'Wrist', 'Hands', 'Feet', 'Weapon'];
-  if (p.role === 'Tank' || p.role === 'Physical' || p.cls === 'Hunter') core.push('Back');
+  const core = ['Back', 'Chest', 'Wrist', 'Hands', 'Feet', 'Weapon'];
   if (p.role === 'Tank' && ['Paladin', 'Warrior'].includes(p.cls)) core.push('Off-Hand');
   if (['Rogue', 'Warrior', 'Shaman'].includes(p.cls) && p.role === 'Physical' && g.some(x => x[0] === 'Off-Hand')) core.push('Off-Hand');
   if (p.cls === 'Hunter') core.push('Ranged / Relic');
   const has = sl => { const r = g.find(x => x[0] === sl); return !r || (!!r[2] && !/Skinning|Mining|Herbalism|Fishing|Riding|Mount Speed/.test(r[2])); }; // gathering enchants don't count
-  return core.filter(sl => !has(sl)).concat(['Head', 'Legs'].filter(sl => !has(sl)).map(x => x + '*'));
+  return core.filter(sl => !has(sl)).concat(['Head', 'Shoulder', 'Legs'].filter(sl => !has(sl)).map(x => x + '*'));
 }
 
 // ---------- the menu action ----------
@@ -422,7 +421,7 @@ function writeAll(ss, rep) {
   const rows = P.map((p, i) => [i + 1, p.name, p.spec || '', p.cls, p.L, p.gearPen ? p.score + ' (' + p.rawScore + ' − ' + p.gearPen + ' gear)' : p.score, p.flask, p.pot, Math.round(p.perBoss * 10) / 10, p.deaths, p.ench ? (p.ench.concat((p.gear || []).filter(g => g[3] && g[3] < 40 && !['Shirt', 'Tabard'].includes(g[0])).map(g => g[0] + ' ilvl ' + g[3])).join(', ') || '✓') : '?', Math.round(p.gold * 100) / 100, p.most]);
   s.getRange(1, 1, 1, head.length).setValues([head]); if (rows.length) s.getRange(2, 1, rows.length, head.length).setValues(rows);
   if (rows.length) { s.getRange(2, 7, rows.length, 2).setNumberFormat('0%'); s.getRange(2, 12, rows.length, 1).setNumberFormat('#,##0.00" g"'); }
-  const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls, minus gear: 4 per missing enchant, 2 per head/legs without libram/arcanum, 4 per item under ilvl 40 (max 20). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum.');
+  const gradesNote = ('Each boss pull out of 100: flask 25 · potion, rune or bomb used in the fight 25 (healers: mana potion or rune) · food 10 · weapon oil or stone 10 (hunters exempt) · elixir/juju/drink buffs 30 (5 for tanks, 3 DPS, 2 healers). Grade = average of their pulls, minus gear: 4 per missing enchant, 2 per head/legs without libram/arcanum or shoulders without an enchant, 4 per item under ilvl 40 (max 20). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Enchants: * = head/legs without libram/arcanum or shoulders without an enchant (−2 each).');
   style(s, rows.length + 1, [36, 170, 110, 80, 58, 110, 70, 120, 92, 58, 170, 96, 360], gradesNote);
   if (rows.length) { paintGrades(s.getRange(2, 5, rows.length, 1), rows.map(r => [r[4]])); s.getRange(2, 13, rows.length, 1).setFontColor(MUT).setWrap(true); s.getRange(2, 1, rows.length, 1).setFontColor(MUT).setHorizontalAlignment('center'); s.getRange(2, 2, rows.length, 1).setFontWeight('bold'); s.getRange(2, 6, rows.length, 5).setHorizontalAlignment('center'); s.getRange(2, 12, rows.length, 1).setFontColor(GOLD); }
 
@@ -477,7 +476,7 @@ function writeAll(ss, rep) {
     const cells = SL.map(sl => { const g = p.gear.find(x => x[0] === sl); if (!g) return ['', '', 'none'];
       const need = miss.some(x => x.replace('*', '') === sl), low = g[3] && g[3] < 40;
       const gath = need && g[2] && miss.includes(sl);
-      const txt = (gath ? g[2] + ' (no raid value)' : g[2] || (need ? (miss.includes(sl) ? 'MISSING' : 'no libram') : '—')) + (low ? '\nilvl ' + g[3] + '!' : '');
+      const txt = (gath ? g[2] + ' (no raid value)' : g[2] || (need ? (miss.includes(sl) ? 'MISSING' : sl === 'Shoulder' ? 'no shoulder enchant' : 'no libram') : '—')) + (low ? '\nilvl ' + g[3] + '!' : '');
       return [txt, g[1] + (g[3] ? ' (ilvl ' + g[3] + ')' : ''), low ? 'low' : gath ? 'miss' : g[2] ? 'ok' : need ? (miss.includes(sl) ? 'miss' : 'soft') : 'none']; });
     return { p, core, soft: miss.length - core, cells };
   }).sort((a, b) => b.core - a.core || b.soft - a.soft || a.p.name.localeCompare(b.p.name));

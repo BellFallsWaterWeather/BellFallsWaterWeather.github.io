@@ -292,7 +292,7 @@ function checkFight(p,bid){
 }
 // gear penalty: 4 per missing core enchant, 2 per head/legs without libram/arcanum, 4 per item under ilvl 40 (max 20)
 function gearPen(p){ const e=enchCheck(p); if(!e) return {pts:0,why:[]}; const low=lowGear(p);
-  const why=e.core.map(s=>s+' enchant').concat(e.minor.map(s=>s+' libram/arcanum'),low.map(g=>g[0]+' ilvl '+g[3]));
+  const why=e.core.map(s=>s+' enchant').concat(e.minor.map(s=>s==='Shoulder'?'Shoulder enchant':s+' libram/arcanum'),low.map(g=>g[0]+' ilvl '+g[3]));
   return {pts:Math.min(20,4*e.core.length+2*e.minor.length+4*low.length),why}; }
 // overall grade = average of that player's boss pulls, minus the gear penalty
 function gradeAll(p){
@@ -401,8 +401,8 @@ function render(){
     ?`<b>Tryhard meta:</b> each spec has a checklist of the buffs that at least half of the top 10 players of that spec had up (${esc(bs)}). Pick a raid, fight or player to see what was up and what was missing compared to them.`
     :`<b>Normal:</b> each player is checked against their <i>own</i> usual buffs (the flask, elixirs, juju, drinks and food they had up on most boss pulls). A missing square means something they normally run had dropped for that fight. Switch to <b>Tryhard meta</b> to compare against top players of their spec.`;
   document.getElementById('gradeLead').innerHTML=MODE==='meta'
-    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.'
-    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.';
+    ?'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b> (skipped if top players of that spec don\'t flask), a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), and <b>30</b> for the elixirs/juju their spec\'s top players use. A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum or shoulders without an enchant, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.'
+    :'Grade = average of their boss pulls. Each pull out of 100: flask <b>25</b>, a potion, rune or bomb used in the fight <b>25</b> (healers need a mana potion or Dark/Demonic Rune; another potion gets half), food <b>10</b>, weapon oil or stone <b>10</b> (hunters exempt), elixir/juju/drink buffs <b>30</b> (5 for tanks, 3 for DPS and casters, 2 for healers). A+ ≥ 95 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D below. Gear lowers the grade: <b>−4</b> per missing enchant, <b>−2</b> per head/legs without libram/arcanum or shoulders without an enchant, <b>−4</b> per item under item level 40 (at most −20). Deaths are shown alongside but don\'t change the grade. Click a name to see their fights.';
   document.getElementById('thUp').textContent='Average pull score';
   buildGroups();
   document.getElementById('rTitle').textContent=REP.title||('Report '+REP.code);
@@ -530,7 +530,7 @@ function gearPanel(p){
   if(!e) return `<div class="panel" style="margin-top:12px;padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length}</span></div>${dl}</div>`;
   const rows=e.gear.filter(x=>!['Neck','Finger','Trinket'].includes(x[0])||x[2]).map(([sl,item,en])=>{ const need=e.coreSlots.includes(sl)?'core':e.minorSlots.includes(sl)?'minor':'';
     const il=(e.gear.find(x=>x[0]===sl&&x[1]===item)||[])[3];
-    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}${il?` <span class="who" style="${il<40?'color:#ff9f43;font-weight:700':''}">ilvl ${il}</span>`:''}</td><td>${en&&NOTRAID.test(en)?`<span class="chip miss" title="Gathering enchant: no raid value">${esc(en)} (no raid value)</span>`:en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?'<span class="chip plain">no libram / arcanum</span>':'<span class="who">—</span>'}</td></tr>`; }).join('');
+    return `<tr><td class="who" style="white-space:nowrap">${esc(sl)}</td><td>${esc(item)}${il?` <span class="who" style="${il<40?'color:#ff9f43;font-weight:700':''}">ilvl ${il}</span>`:''}</td><td>${en&&NOTRAID.test(en)?`<span class="chip miss" title="Gathering enchant: no raid value">${esc(en)} (no raid value)</span>`:en?`<span class="chip ok" style="padding:1px 8px">${esc(en)}</span>`:need==='core'?'<span class="chip miss">missing</span>':need==='minor'?`<span class="chip plain">${sl==='Shoulder'?'no shoulder enchant':'no libram / arcanum'}</span>`:'<span class="who">—</span>'}</td></tr>`; }).join('');
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px">
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Gear &amp; enchants <span class="who">· ${e.core.length?e.core.length+' core slot'+(e.core.length>1?'s':'')+' missing':'all core slots enchanted'}${e.minor.length?' · '+e.minor.join('/')+' without libram/arcanum':''} · ${p.gearPulls?'the set they wore most'+(p.gearOff?` (another set on ${p.gearOff} of ${p.gearPulls} boss pulls, not judged)`:''):'from their last boss pull'}</span></div><table style="margin-top:6px">${rows}</table></div>
     <div class="panel" style="padding:12px 14px"><div style="font-weight:700">Deaths <span class="who">· ${ds.length} on boss pulls</span></div><div style="margin-top:6px">${dl}</div></div></div>`;
@@ -573,12 +573,11 @@ function renderCompare(){
 function enchCheck(p){
   const g=p.gear; if(!g) return null;
   const role=p.role, dw=['Rogue','Warrior','Shaman'].includes(p.cls)&&role==='Physical';
-  const core=['Chest','Wrist','Hands','Feet','Weapon'];
-  if(role==='Tank'||role==='Physical'||p.cls==='Hunter') core.push('Back');
+  const core=['Back','Chest','Wrist','Hands','Feet','Weapon'];
   if(role==='Tank'&&['Paladin','Warrior'].includes(p.cls)) core.push('Off-Hand');
   if(dw&&g.some(x=>x[0]==='Off-Hand')) core.push('Off-Hand');
   if(p.cls==='Hunter') core.push('Ranged / Relic');
-  const minor=['Head','Legs'];
+  const minor=['Head','Shoulder','Legs'];
   const has=sl=>{ const r=g.find(x=>x[0]===sl); return !r||(!!r[2]&&!NOTRAID.test(r[2])); }; // empty slot = nothing to enchant; gathering enchants don't count
   return {core:core.filter(sl=>!has(sl)), minor:minor.filter(sl=>!has(sl)), gear:g, coreSlots:core, minorSlots:minor};
 }
